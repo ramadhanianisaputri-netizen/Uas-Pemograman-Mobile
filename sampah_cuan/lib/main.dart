@@ -1,11 +1,20 @@
+
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
 import 'package:provider/provider.dart';
-import 'package:webview_flutter/webview_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'package:sqflite/sqflite.dart';
+import 'package:sqflite_common_ffi_web/sqflite_ffi_web.dart';
 
 const String bloggerUrl = 'https://www.sampahcuan.my.id/';
 
-void main() {
+void main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+
+  if (kIsWeb) {
+    databaseFactory = databaseFactoryFfiWeb;
+  }
+
   runApp(
     ChangeNotifierProvider(
       create: (_) => AppProvider(),
@@ -13,6 +22,10 @@ void main() {
     ),
   );
 }
+
+// ======================================
+// APP PROVIDER
+// ======================================
 
 class AppProvider extends ChangeNotifier {
   String role = '';
@@ -22,6 +35,10 @@ class AppProvider extends ChangeNotifier {
     notifyListeners();
   }
 }
+
+// ======================================
+// APLIKASI UTAMA
+// ======================================
 
 class SampahCuanApp extends StatelessWidget {
   const SampahCuanApp({super.key});
@@ -33,7 +50,9 @@ class SampahCuanApp extends StatelessWidget {
       title: 'SampahCuan',
       theme: ThemeData(
         useMaterial3: true,
-        colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF16834A)),
+        colorScheme: ColorScheme.fromSeed(
+          seedColor: const Color(0xFF16834A),
+        ),
         scaffoldBackgroundColor: const Color(0xFFF4F8F4),
       ),
       home: const LoginScreen(),
@@ -41,7 +60,16 @@ class SampahCuanApp extends StatelessWidget {
   }
 }
 
-// HALAMAN PEMILIHAN PENGGUNA
+// ======================================
+// WARNA APLIKASI
+// ======================================
+
+const Color hijau = Color(0xFF16834A);
+const Color latar = Color(0xFFF4F8F4);
+
+// ======================================
+// HALAMAN LOGIN
+// ======================================
 
 class LoginScreen extends StatelessWidget {
   const LoginScreen({super.key});
@@ -52,41 +80,55 @@ class LoginScreen extends StatelessWidget {
       body: Center(
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(25),
-          child: Column(
-            children: [
-              const Icon(Icons.recycling, size: 90, color: Color(0xFF16834A)),
-              const SizedBox(height: 15),
-              const Text(
-                'SampahCuan',
-                style: TextStyle(
-                  fontSize: 30,
-                  fontWeight: FontWeight.bold,
-                  color: Color(0xFF16834A),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 450),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                const Icon(
+                  Icons.recycling,
+                  size: 90,
+                  color: hijau,
                 ),
-              ),
-              const Text('Sampah Terpilah, Nilai Bertambah!'),
-              const SizedBox(height: 45),
-              const Text(
-                'Masuk Sebagai',
-                style: TextStyle(fontSize: 21, fontWeight: FontWeight.bold),
-              ),
-              const SizedBox(height: 20),
-              roleCard(
-                context,
-                'Nasabah',
-                'Setor sampah dan pantau saldo',
-                Icons.person,
-                'nasabah',
-              ),
-              const SizedBox(height: 15),
-              roleCard(
-                context,
-                'Admin',
-                'Kelola nasabah dan transaksi',
-                Icons.admin_panel_settings,
-                'admin',
-              ),
-            ],
+                const SizedBox(height: 15),
+                const Text(
+                  'SampahCuan',
+                  style: TextStyle(
+                    fontSize: 32,
+                    fontWeight: FontWeight.bold,
+                    color: hijau,
+                  ),
+                ),
+                const Text(
+                  'Sampah Terpilah, Nilai Bertambah!',
+                  style: TextStyle(fontSize: 15),
+                ),
+                const SizedBox(height: 45),
+                const Text(
+                  'Masuk Sebagai',
+                  style: TextStyle(
+                    fontSize: 22,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                const SizedBox(height: 20),
+                roleCard(
+                  context,
+                  'Nasabah',
+                  'Setor sampah dan pantau saldo',
+                  Icons.person,
+                  'nasabah',
+                ),
+                const SizedBox(height: 15),
+                roleCard(
+                  context,
+                  'Admin',
+                  'Kelola nasabah dan transaksi',
+                  Icons.admin_panel_settings,
+                  'admin',
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -101,20 +143,27 @@ class LoginScreen extends StatelessWidget {
     String role,
   ) {
     return Card(
+      elevation: 2,
       child: ListTile(
         contentPadding: const EdgeInsets.all(18),
         leading: CircleAvatar(
           backgroundColor: Colors.green.shade100,
-          child: Icon(icon, color: Colors.green.shade800),
+          child: Icon(icon, color: hijau),
         ),
-        title: Text(title, style: const TextStyle(fontWeight: FontWeight.bold)),
+        title: Text(
+          title,
+          style: const TextStyle(fontWeight: FontWeight.bold),
+        ),
         subtitle: Text(description),
         trailing: const Icon(Icons.arrow_forward_ios),
         onTap: () {
           context.read<AppProvider>().setRole(role);
+
           Navigator.pushReplacement(
             context,
-            MaterialPageRoute(builder: (_) => MainScreen(role: role)),
+            MaterialPageRoute(
+              builder: (_) => MainScreen(role: role),
+            ),
           );
         },
       ),
@@ -122,7 +171,9 @@ class LoginScreen extends StatelessWidget {
   }
 }
 
+// ======================================
 // HALAMAN UTAMA
+// ======================================
 
 class MainScreen extends StatefulWidget {
   final String role;
@@ -140,7 +191,7 @@ class _MainScreenState extends State<MainScreen> {
   Widget build(BuildContext context) {
     final isAdmin = widget.role == 'admin';
 
-    final pages = isAdmin
+    final List<Widget> pages = isAdmin
         ? [
             const AdminDashboard(),
             const CustomerPage(),
@@ -155,7 +206,7 @@ class _MainScreenState extends State<MainScreen> {
             const ProfilePage(),
           ];
 
-    final destinations = isAdmin
+    final List<NavigationDestination> destinations = isAdmin
         ? const [
             NavigationDestination(
               icon: Icon(Icons.dashboard_outlined),
@@ -165,7 +216,10 @@ class _MainScreenState extends State<MainScreen> {
               icon: Icon(Icons.people_outline),
               label: 'Nasabah',
             ),
-            NavigationDestination(icon: Icon(Icons.recycling), label: 'Sampah'),
+            NavigationDestination(
+              icon: Icon(Icons.recycling),
+              label: 'Sampah',
+            ),
             NavigationDestination(
               icon: Icon(Icons.receipt_long),
               label: 'Transaksi',
@@ -180,7 +234,10 @@ class _MainScreenState extends State<MainScreen> {
               icon: Icon(Icons.home_outlined),
               label: 'Beranda',
             ),
-            NavigationDestination(icon: Icon(Icons.history), label: 'Riwayat'),
+            NavigationDestination(
+              icon: Icon(Icons.history),
+              label: 'Riwayat',
+            ),
             NavigationDestination(
               icon: Icon(Icons.menu_book_outlined),
               label: 'Edukasi',
@@ -200,18 +257,24 @@ class _MainScreenState extends State<MainScreen> {
         backgroundColor: Colors.white,
         actions: [
           IconButton(
+            tooltip: 'Keluar',
             icon: const Icon(Icons.logout),
             onPressed: () {
               Navigator.pushAndRemoveUntil(
                 context,
-                MaterialPageRoute(builder: (_) => const LoginScreen()),
+                MaterialPageRoute(
+                  builder: (_) => const LoginScreen(),
+                ),
                 (route) => false,
               );
             },
           ),
         ],
       ),
-      body: IndexedStack(index: selectedIndex, children: pages),
+      body: IndexedStack(
+        index: selectedIndex,
+        children: pages,
+      ),
       bottomNavigationBar: NavigationBar(
         selectedIndex: selectedIndex,
         onDestinationSelected: (index) {
@@ -225,7 +288,9 @@ class _MainScreenState extends State<MainScreen> {
   }
 }
 
+// ======================================
 // DASHBOARD NASABAH
+// ======================================
 
 class CustomerDashboard extends StatelessWidget {
   const CustomerDashboard({super.key});
@@ -237,20 +302,26 @@ class CustomerDashboard extends StatelessWidget {
       children: [
         const Text(
           'Halo, Nasabah!',
-          style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
+          style: TextStyle(
+            fontSize: 25,
+            fontWeight: FontWeight.bold,
+          ),
         ),
         const Text('Selamat datang di SampahCuan.'),
         const SizedBox(height: 20),
         Container(
           padding: const EdgeInsets.all(22),
           decoration: BoxDecoration(
-            color: const Color(0xFF16834A),
+            color: hijau,
             borderRadius: BorderRadius.circular(18),
           ),
           child: const Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('Total Saldo', style: TextStyle(color: Colors.white)),
+              Text(
+                'Total Saldo',
+                style: TextStyle(color: Colors.white),
+              ),
               SizedBox(height: 8),
               Text(
                 'Rp0',
@@ -290,11 +361,18 @@ class CustomerDashboard extends StatelessWidget {
         const SizedBox(height: 25),
         const Text(
           'Informasi Lingkungan',
-          style: TextStyle(fontSize: 19, fontWeight: FontWeight.bold),
+          style: TextStyle(
+            fontSize: 19,
+            fontWeight: FontWeight.bold,
+          ),
         ),
         const Card(
           child: ListTile(
-            leading: Icon(Icons.eco, color: Colors.green, size: 35),
+            leading: Icon(
+              Icons.eco,
+              color: hijau,
+              size: 35,
+            ),
             title: Text('Ayo Pilah Sampah!'),
             subtitle: Text(
               'Sampah yang dipilah dengan baik '
@@ -307,7 +385,9 @@ class CustomerDashboard extends StatelessWidget {
   }
 }
 
+// ======================================
 // DASHBOARD ADMIN
+// ======================================
 
 class AdminDashboard extends StatelessWidget {
   const AdminDashboard({super.key});
@@ -319,7 +399,10 @@ class AdminDashboard extends StatelessWidget {
       children: [
         const Text(
           'Dashboard Admin',
-          style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
+          style: TextStyle(
+            fontSize: 24,
+            fontWeight: FontWeight.bold,
+          ),
         ),
         const Text('Ringkasan pengelolaan bank sampah.'),
         const SizedBox(height: 20),
@@ -343,7 +426,9 @@ class AdminDashboard extends StatelessWidget {
   }
 }
 
+// ======================================
 // KARTU RINGKASAN
+// ======================================
 
 class SummaryCard extends StatelessWidget {
   final String title;
@@ -365,13 +450,16 @@ class SummaryCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Icon(icon, color: Colors.green, size: 28),
+            Icon(icon, color: hijau, size: 28),
             const SizedBox(height: 12),
             Text(title),
             const SizedBox(height: 5),
             Text(
               value,
-              style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
+              style: const TextStyle(
+                fontSize: 22,
+                fontWeight: FontWeight.bold,
+              ),
             ),
           ],
         ),
@@ -380,7 +468,9 @@ class SummaryCard extends StatelessWidget {
   }
 }
 
+// ======================================
 // HALAMAN NASABAH
+// ======================================
 
 class CustomerPage extends StatelessWidget {
   const CustomerPage({super.key});
@@ -395,7 +485,9 @@ class CustomerPage extends StatelessWidget {
   }
 }
 
+// ======================================
 // HALAMAN JENIS SAMPAH
+// ======================================
 
 class WastePage extends StatelessWidget {
   const WastePage({super.key});
@@ -410,7 +502,9 @@ class WastePage extends StatelessWidget {
   }
 }
 
+// ======================================
 // HALAMAN TRANSAKSI
+// ======================================
 
 class TransactionPage extends StatelessWidget {
   const TransactionPage({super.key});
@@ -425,7 +519,9 @@ class TransactionPage extends StatelessWidget {
   }
 }
 
+// ======================================
 // HALAMAN PROFIL
+// ======================================
 
 class ProfilePage extends StatelessWidget {
   const ProfilePage({super.key});
@@ -440,59 +536,82 @@ class ProfilePage extends StatelessWidget {
   }
 }
 
-// HALAMAN EDUKASI BLOGGER
+// ======================================
+// HALAMAN EDUKASI
+// ======================================
 
-class EducationPage extends StatefulWidget {
+class EducationPage extends StatelessWidget {
   const EducationPage({super.key});
 
-  @override
-  State<EducationPage> createState() => _EducationPageState();
-}
+  Future<void> bukaBlogger(BuildContext context) async {
+    final uri = Uri.parse(bloggerUrl);
 
-class _EducationPageState extends State<EducationPage> {
-  late final WebViewController controller;
+    final berhasil = await launchUrl(
+      uri,
+      mode: LaunchMode.externalApplication,
+    );
 
-  @override
-  void initState() {
-    super.initState();
-
-    controller = WebViewController()
-      ..setJavaScriptMode(JavaScriptMode.unrestricted)
-      ..loadRequest(Uri.parse(bloggerUrl));
+    if (!berhasil && context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Tidak dapat membuka halaman Blogger.'),
+        ),
+      );
+    }
   }
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      children: [
-        Padding(
-          padding: const EdgeInsets.all(12),
-          child: Row(
-            children: [
-              const Expanded(
-                child: Text(
-                  'Edukasi SampahCuan',
-                  style: TextStyle(fontWeight: FontWeight.bold),
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            const Icon(
+              Icons.menu_book,
+              size: 75,
+              color: hijau,
+            ),
+            const SizedBox(height: 15),
+            const Text(
+              'Edukasi SampahCuan',
+              style: TextStyle(
+                fontSize: 23,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+            const SizedBox(height: 10),
+            const Text(
+              'Pelajari cara memilah sampah dan '
+              'menjaga lingkungan melalui informasi '
+              'di website SampahCuan.',
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 20),
+            ElevatedButton.icon(
+              onPressed: () => bukaBlogger(context),
+              icon: const Icon(Icons.open_in_new),
+              label: const Text('Buka Website Edukasi'),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: hijau,
+                foregroundColor: Colors.white,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 22,
+                  vertical: 14,
                 ),
               ),
-              TextButton.icon(
-                onPressed: () async {
-                  final uri = Uri.parse(bloggerUrl);
-                  await launchUrl(uri, mode: LaunchMode.externalApplication);
-                },
-                icon: const Icon(Icons.open_in_new),
-                label: const Text('Buka Blogger'),
-              ),
-            ],
-          ),
+            ),
+          ],
         ),
-        Expanded(child: WebViewWidget(controller: controller)),
-      ],
+      ),
     );
   }
 }
 
-// KOMPONEN HALAMAN KOSONG SEMENTARA
+// ======================================
+// KOMPONEN HALAMAN KOSONG
+// ======================================
 
 class EmptyPage extends StatelessWidget {
   final String title;
@@ -514,14 +633,24 @@ class EmptyPage extends StatelessWidget {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(icon, size: 65, color: Colors.green),
+            Icon(
+              icon,
+              size: 65,
+              color: hijau,
+            ),
             const SizedBox(height: 15),
             Text(
               title,
-              style: const TextStyle(fontSize: 23, fontWeight: FontWeight.bold),
+              style: const TextStyle(
+                fontSize: 23,
+                fontWeight: FontWeight.bold,
+              ),
             ),
             const SizedBox(height: 8),
-            Text(description, textAlign: TextAlign.center),
+            Text(
+              description,
+              textAlign: TextAlign.center,
+            ),
           ],
         ),
       ),

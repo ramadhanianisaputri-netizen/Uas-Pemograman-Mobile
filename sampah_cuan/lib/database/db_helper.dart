@@ -2,66 +2,25 @@ import 'package:sqflite/sqflite.dart';
 import 'package:path/path.dart';
 
 class DBHelper {
-static Future<Database> _initDatabase() async {
-  final dbPath = await getDatabasesPath();
-  final path = join(dbPath, 'sampahcuan.db');
+  static Database? _database;
 
-  return await openDatabase(
-    path,
-    version: 3,
-
-    onCreate: (db, version) async {
-      await _createTables(db);
-      await _insertInitialData(db);
-    },
-
-    onUpgrade: (db, oldVersion, newVersion) async {
-      if (oldVersion < 2) {
-        await db.execute('''
-          CREATE TABLE IF NOT EXISTS users (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            nama TEXT NOT NULL,
-            email TEXT NOT NULL UNIQUE,
-            password TEXT NOT NULL,
-            role TEXT NOT NULL
-          )
-        ''');
-
-        await db.execute('''
-          ALTER TABLE nasabah
-          ADD COLUMN saldo INTEGER NOT NULL DEFAULT 0
-        ''');
-
-        await db.execute('''
-          ALTER TABLE transaksi
-          ADD COLUMN nasabah_id INTEGER NOT NULL DEFAULT 0
-        ''');
-      }
-
-      if (oldVersion < 3) {
-        await db.execute('''
-          ALTER TABLE nasabah
-          ADD COLUMN user_id INTEGER
-        ''');
-
-        await db.execute('''
-          CREATE UNIQUE INDEX IF NOT EXISTS
-          idx_nasabah_user_id
-          ON nasabah(user_id)
-        ''');
-      }
-    },
-  );
-}
+  // =====================================
   // MEMBUKA DATABASE
+  // =====================================
+
   static Future<Database> get database async {
-    if (_database != null) return _database!;
+    if (_database != null && _database!.isOpen) {
+      return _database!;
+    }
 
     _database = await _initDatabase();
     return _database!;
   }
 
+  // =====================================
   // MEMBUAT DATABASE
+  // =====================================
+
   static Future<Database> _initDatabase() async {
     final dbPath = await getDatabasesPath();
     final path = join(dbPath, 'sampahcuan.db');
@@ -70,11 +29,18 @@ static Future<Database> _initDatabase() async {
       path,
       version: 3,
 
+      // Mengaktifkan foreign key
+      onConfigure: (db) async {
+        await db.execute('PRAGMA foreign_keys = ON');
+      },
+
+      // Membuat database baru
       onCreate: (db, version) async {
         await _createTables(db);
         await _insertInitialData(db);
       },
 
+      // Memperbarui struktur database
       onUpgrade: (db, oldVersion, newVersion) async {
 
         // MIGRASI VERSI 1 KE VERSI 2
@@ -89,23 +55,29 @@ static Future<Database> _initDatabase() async {
             )
           ''');
 
-          await db.execute('''
-            ALTER TABLE nasabah
-            ADD COLUMN saldo INTEGER NOT NULL DEFAULT 0
-          ''');
+          await _addColumnIfMissing(
+            db,
+            'nasabah',
+            'saldo',
+            'INTEGER NOT NULL DEFAULT 0',
+          );
 
-          await db.execute('''
-            ALTER TABLE transaksi
-            ADD COLUMN nasabah_id INTEGER NOT NULL DEFAULT 0
-          ''');
+          await _addColumnIfMissing(
+            db,
+            'transaksi',
+            'nasabah_id',
+            'INTEGER NOT NULL DEFAULT 0',
+          );
         }
 
         // MIGRASI VERSI 2 KE VERSI 3
         if (oldVersion < 3) {
-          await db.execute('''
-            ALTER TABLE nasabah
-            ADD COLUMN user_id INTEGER
-          ''');
+          await _addColumnIfMissing(
+            db,
+            'nasabah',
+            'user_id',
+            'INTEGER',
+          );
 
           await db.execute('''
             CREATE UNIQUE INDEX IF NOT EXISTS
@@ -117,10 +89,53 @@ static Future<Database> _initDatabase() async {
     );
   }
 
+  // =====================================
+  // MEMERIKSA KOLOM DATABASE
+  // =====================================
+
+  static Future<bool> _columnExists(
+    DatabaseExecutor db,
+    String table,
+    String column,
+  ) async {
+    final result = await db.rawQuery(
+      'PRAGMA table_info($table)',
+    );
+
+    return result.any(
+      (row) => row['name'] == column,
+    );
+  }
+
+  // Menambahkan kolom jika belum tersedia
+  static Future<void> _addColumnIfMissing(
+    DatabaseExecutor db,
+    String table,
+    String column,
+    String definition,
+  ) async {
+    final exists = await _columnExists(
+      db,
+      table,
+      column,
+    );
+
+    if (!exists) {
+      await db.execute(
+        'ALTER TABLE $table ADD COLUMN $column $definition',
+      );
+    }
+  }
+
+  // =====================================
   // MEMBUAT SEMUA TABEL
+  // =====================================
+
   static Future<void> _createTables(Database db) async {
+
+    // TABEL USERS
     await db.execute('''
-      CREATE TABLE users (
+      CREATE TABLE IF NOT EXISTS users (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         nama TEXT NOT NULL,
         email TEXT NOT NULL UNIQUE,
@@ -129,26 +144,30 @@ static Future<Database> _initDatabase() async {
       )
     ''');
 
+    // TABEL NASABAH
     await db.execute('''
-CREATE TABLE nasabah (
-  id INTEGER PRIMARY KEY AUTOINCREMENT,
-  user_id INTEGER UNIQUE,
-  nama TEXT NOT NULL,
-  alamat TEXT,
-  no_hp TEXT,
-  saldo INTEGER NOT NULL DEFAULT 0
-)    ''');
+      CREATE TABLE IF NOT EXISTS nasabah (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        user_id INTEGER UNIQUE,
+        nama TEXT NOT NULL,
+        alamat TEXT,
+        no_hp TEXT,
+        saldo INTEGER NOT NULL DEFAULT 0
+      )
+    ''');
 
+    // TABEL JENIS SAMPAH
     await db.execute('''
-      CREATE TABLE jenis_sampah (
+      CREATE TABLE IF NOT EXISTS jenis_sampah (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         nama TEXT NOT NULL,
         harga INTEGER NOT NULL
       )
     ''');
 
+    // TABEL TRANSAKSI
     await db.execute('''
-      CREATE TABLE transaksi (
+      CREATE TABLE IF NOT EXISTS transaksi (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         nasabah_id INTEGER NOT NULL,
         nama_nasabah TEXT NOT NULL,
@@ -163,7 +182,10 @@ CREATE TABLE nasabah (
     ''');
   }
 
+  // =====================================
   // DATA AWAL JENIS SAMPAH
+  // =====================================
+
   static Future<void> _insertInitialData(Database db) async {
     final dataSampah = [
       {'nama': 'Plastik', 'harga': 3000},
@@ -191,15 +213,12 @@ CREATE TABLE nasabah (
   ) async {
     final db = await database;
 
-    return await db.insert(
-      'users',
-      {
-        'nama': nama,
-        'email': email,
-        'password': password,
-        'role': role,
-      },
-    );
+    return await db.insert('users', {
+      'nama': nama,
+      'email': email,
+      'password': password,
+      'role': role,
+    });
   }
 
   // LOGIN
@@ -376,7 +395,7 @@ CREATE TABLE nasabah (
     );
   }
 
-  // MENAMBAHKAN TRANSAKSI DAN SALDO
+  // MENAMBAHKAN TRANSAKSI DAN MENAMBAH SALDO
   static Future<int> tambahTransaksi({
     required int nasabahId,
     required String namaNasabah,
@@ -457,8 +476,12 @@ CREATE TABLE nasabah (
       }
 
       final transaksiLama = lama.first;
-      final idNasabahLama = transaksiLama['nasabah_id'] as int;
-      final totalLama = transaksiLama['total'] as int;
+
+      final idNasabahLama =
+          transaksiLama['nasabah_id'] as int;
+
+      final totalLama =
+          transaksiLama['total'] as int;
 
       if (idNasabahLama == nasabahId) {
         await txn.rawUpdate(
@@ -505,9 +528,12 @@ CREATE TABLE nasabah (
         whereArgs: [id],
       );
 
-      if (result.isEmpty) return 0;
+      if (result.isEmpty) {
+        return 0;
+      }
 
       final data = result.first;
+
       final nasabahId = data['nasabah_id'] as int;
       final total = data['total'] as int;
 
@@ -524,7 +550,10 @@ CREATE TABLE nasabah (
     });
   }
 
+  // =====================================
   // TOTAL SELURUH SALDO NASABAH
+  // =====================================
+
   static Future<int> getTotalSaldo() async {
     final db = await database;
 
@@ -535,7 +564,10 @@ CREATE TABLE nasabah (
     return (result.first['total'] as num?)?.toInt() ?? 0;
   }
 
+  // =====================================
   // MENUTUP DATABASE
+  // =====================================
+
   static Future<void> closeDatabase() async {
     if (_database != null) {
       await _database!.close();
