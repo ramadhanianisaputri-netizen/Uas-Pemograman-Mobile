@@ -1,4 +1,4 @@
-
+import 'screens/customer_page.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
 import 'package:provider/provider.dart';
@@ -11,7 +11,7 @@ const String bloggerUrl = 'https://www.sampahcuan.my.id/';
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  if (kIsWeb) {
+    if (kIsWeb) {
     databaseFactory = databaseFactoryFfiWeb;
   }
 
@@ -464,23 +464,6 @@ class SummaryCard extends StatelessWidget {
           ],
         ),
       ),
-    );
-  }
-}
-
-// ======================================
-// HALAMAN NASABAH
-// ======================================
-
-class CustomerPage extends StatelessWidget {
-  const CustomerPage({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    return const EmptyPage(
-      title: 'Data Nasabah',
-      description: 'Daftar nasabah akan ditampilkan di sini.',
-      icon: Icons.people,
     );
   }
 }
