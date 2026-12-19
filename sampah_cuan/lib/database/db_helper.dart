@@ -81,6 +81,9 @@ class DBHelper {
           await _createPengajuanTable(db);
         }
       },
+      onOpen: (db) async {
+        await _insertAdminIfMissing(db);
+      },
     );
   }
 
@@ -212,6 +215,29 @@ class DBHelper {
 
     for (final data in dataSampah) {
       await db.insert('jenis_sampah', data);
+    }
+  }
+
+  // =====================================
+  // MEMBUAT AKUN ADMIN DEFAULT
+  // =====================================
+
+  static Future<void> _insertAdminIfMissing(
+    DatabaseExecutor db,
+  ) async {
+    final hasil = await db.query(
+      'users',
+      where: 'email = ?',
+      whereArgs: ['admin@sampahcuan.com'],
+    );
+
+    if (hasil.isEmpty) {
+      await db.insert('users', {
+        'nama': 'Administrator',
+        'email': 'admin@sampahcuan.com',
+        'password': 'admin123',
+        'role': 'admin',
+      });
     }
   }
 
@@ -817,7 +843,6 @@ class DBHelper {
           throw Exception('Data nasabah tidak ditemukan.');
         }
 
-        // MEMASUKKAN KE TRANSAKSI
         await txn.insert('transaksi', {
           'nasabah_id': nasabahId,
           'nama_nasabah': data['nama_nasabah'],
@@ -828,13 +853,11 @@ class DBHelper {
           'tanggal': data['tanggal'],
         });
 
-        // MENAMBAHKAN SALDO
         await txn.rawUpdate(
           'UPDATE nasabah SET saldo = saldo + ? WHERE id = ?',
           [total, nasabahId],
         );
 
-        // MENGUBAH STATUS
         await txn.update(
           'pengajuan',
           {'status': 'Diterima'},
@@ -842,7 +865,6 @@ class DBHelper {
           whereArgs: [pengajuanId],
         );
       } else {
-        // MENOLAK PENGAJUAN
         await txn.update(
           'pengajuan',
           {'status': 'Ditolak'},

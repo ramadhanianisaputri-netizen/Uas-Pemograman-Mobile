@@ -32,7 +32,7 @@ class _LoginScreenState extends State<LoginScreen> {
     final auth = context.read<AuthProvider>();
 
     final success = await auth.login(
-      email: emailController.text,
+      email: emailController.text.trim(),
       password: passwordController.text,
     );
 
@@ -43,9 +43,7 @@ class _LoginScreenState extends State<LoginScreen> {
     } else {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(
-            auth.errorMessage ?? 'Login gagal.',
-          ),
+          content: Text(auth.errorMessage ?? 'Login gagal.'),
           backgroundColor: Colors.red,
         ),
       );
@@ -85,9 +83,7 @@ class _LoginScreenState extends State<LoginScreen> {
 
                   const Text(
                     'Setor Sampah, Dapat Cuan!',
-                    style: TextStyle(
-                      color: Colors.black54,
-                    ),
+                    style: TextStyle(color: Colors.black54),
                   ),
 
                   const SizedBox(height: 35),
@@ -107,13 +103,12 @@ class _LoginScreenState extends State<LoginScreen> {
 
                   const Align(
                     alignment: Alignment.centerLeft,
-                    child: Text(
-                      'Silakan masuk ke akun SampahCuan Anda.',
-                    ),
+                    child: Text('Silakan masuk ke akun SampahCuan Anda.'),
                   ),
 
                   const SizedBox(height: 25),
 
+                  // KOLOM EMAIL
                   TextFormField(
                     controller: emailController,
                     keyboardType: TextInputType.emailAddress,
@@ -141,24 +136,43 @@ class _LoginScreenState extends State<LoginScreen> {
 
                   const SizedBox(height: 16),
 
+                  // KOLOM PASSWORD
                   TextFormField(
                     controller: passwordController,
                     obscureText: obscurePassword,
                     decoration: InputDecoration(
                       labelText: 'Password',
                       prefixIcon: const Icon(Icons.lock_outline),
-                      suffixIcon: IconButton(
-                        icon: Icon(
-                          obscurePassword
-                              ? Icons.visibility_off
-                              : Icons.visibility,
-                        ),
-                        onPressed: () {
-                          setState(() {
-                            obscurePassword = !obscurePassword;
-                          });
-                        },
+
+                      // TOMBOL HAPUS DAN LIHAT PASSWORD
+                      suffixIcon: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          IconButton(
+                            icon: const Icon(Icons.clear),
+                            tooltip: 'Hapus password',
+                            onPressed: () {
+                              passwordController.clear();
+                              setState(() {});
+                            },
+                          ),
+
+                          IconButton(
+                            icon: Icon(
+                              obscurePassword
+                                  ? Icons.visibility_off
+                                  : Icons.visibility,
+                            ),
+                            tooltip: 'Lihat password',
+                            onPressed: () {
+                              setState(() {
+                                obscurePassword = !obscurePassword;
+                              });
+                            },
+                          ),
+                        ],
                       ),
+
                       border: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(14),
                       ),
@@ -176,6 +190,7 @@ class _LoginScreenState extends State<LoginScreen> {
 
                   const SizedBox(height: 25),
 
+                  // TOMBOL MASUK
                   SizedBox(
                     width: double.infinity,
                     height: 52,
@@ -188,21 +203,21 @@ class _LoginScreenState extends State<LoginScreen> {
                           borderRadius: BorderRadius.circular(14),
                         ),
                       ),
-                      child: auth.isLoading
-                          ? const CircularProgressIndicator(
-                              color: Colors.white,
-                            )
-                          : const Text(
-                              'MASUK',
-                              style: TextStyle(
-                                fontWeight: FontWeight.bold,
+                      child:
+                          auth.isLoading
+                              ? const CircularProgressIndicator(
+                                color: Colors.white,
+                              )
+                              : const Text(
+                                'MASUK',
+                                style: TextStyle(fontWeight: FontWeight.bold),
                               ),
-                            ),
                     ),
                   ),
 
                   const SizedBox(height: 18),
 
+                  // LINK DAFTAR
                   Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
