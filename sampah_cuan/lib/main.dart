@@ -1,6 +1,9 @@
+import 'providers/auth_provider.dart';
+import 'database/db_helper.dart';
 import 'screens/transaction_page.dart';
 import 'screens/waste_page.dart';
 import 'screens/customer_page.dart';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
 import 'package:provider/provider.dart';
@@ -13,13 +16,20 @@ const String bloggerUrl = 'https://www.sampahcuan.my.id/';
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
-    if (kIsWeb) {
+  if (kIsWeb) {
     databaseFactory = databaseFactoryFfiWeb;
   }
 
   runApp(
-    ChangeNotifierProvider(
-      create: (_) => AppProvider(),
+    MultiProvider(
+      providers: [
+        ChangeNotifierProvider(
+          create: (_) => AppProvider(),
+        ),
+        ChangeNotifierProvider(
+          create: (_) => AuthProvider(),
+        ),
+      ],
       child: const SampahCuanApp(),
     ),
   );
@@ -391,39 +401,303 @@ class CustomerDashboard extends StatelessWidget {
 // DASHBOARD ADMIN
 // ======================================
 
-class AdminDashboard extends StatelessWidget {
+class AdminDashboard extends StatefulWidget {
   const AdminDashboard({super.key});
 
   @override
+  State<AdminDashboard> createState() => _AdminDashboardState();
+}
+
+class _AdminDashboardState extends State<AdminDashboard> {
+  int totalNasabah = 0;
+  int totalTransaksi = 0;
+  double totalBerat = 0;
+  int totalPendapatan = 0;
+
+  List<Map<String, dynamic>> transaksiTerbaru = [];
+
+  bool loading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    muatDashboard();
+  }
+
+  // MEMUAT DATA DASHBOARD
+  Future<void> muatDashboard() async {
+    try {
+      final nasabah = await DBHelper.getNasabah();
+      final transaksi = await DBHelper.getTransaksi();
+
+      double berat = 0;
+      int pendapatan = 0;
+
+      for (final item in transaksi) {
+        berat += (item['berat'] as num).toDouble();
+        pendapatan += (item['total'] as num).toInt();
+      }
+
+      if (!mounted) return;
+
+      setState(() {
+        totalNasabah = nasabah.length;
+        totalTransaksi = transaksi.length;
+        totalBerat = berat;
+        totalPendapatan = pendapatan;
+
+        transaksiTerbaru = transaksi.take(5).toList();
+
+        loading = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+
+      setState(() {
+        loading = false;
+      });
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Gagal memuat dashboard: $e'),
+        ),
+      );
+    }
+  }
+
+  // FORMAT RUPIAH
+  String rupiah(num angka) {
+    final nilai = angka.round().toString();
+    final hasil = StringBuffer();
+
+    for (int i = 0; i < nilai.length; i++) {
+      if (i > 0 && (nilai.length - i) % 3 == 0) {
+        hasil.write('.');
+      }
+
+      hasil.write(nilai[i]);
+    }
+
+    return 'Rp${hasil.toString()}';
+  }
+
+  // FORMAT BERAT
+  String beratFormat(double angka) {
+    if (angka % 1 == 0) {
+      return angka.toInt().toString();
+    }
+
+    return angka.toStringAsFixed(2);
+  }
+
+  @override
   Widget build(BuildContext context) {
-    return ListView(
-      padding: const EdgeInsets.all(18),
-      children: [
-        const Text(
-          'Dashboard Admin',
-          style: TextStyle(
-            fontSize: 24,
-            fontWeight: FontWeight.bold,
+    if (loading) {
+      return const Center(
+        child: CircularProgressIndicator(),
+      );
+    }
+
+    return RefreshIndicator(
+      onRefresh: muatDashboard,
+      child: ListView(
+        padding: const EdgeInsets.all(18),
+        children: [
+
+          // JUDUL DASHBOARD
+          const Text(
+            'Dashboard Admin',
+            style: TextStyle(
+              fontSize: 24,
+              fontWeight: FontWeight.bold,
+            ),
           ),
+
+          const Text(
+            'Ringkasan pengelolaan bank sampah.',
+            style: TextStyle(
+              color: Colors.grey,
+            ),
+          ),
+
+          const SizedBox(height: 20),
+
+          // KARTU TOTAL NASABAH
+          _kartuDashboard(
+            'Total Nasabah',
+            totalNasabah.toString(),
+            Icons.people,
+            const Color(0xFF16834A),
+          ),
+
+          // KARTU TOTAL BERAT
+          _kartuDashboard(
+            'Total Setoran Sampah',
+            '${beratFormat(totalBerat)} Kg',
+            Icons.recycling,
+            Colors.orange,
+          ),
+
+          // KARTU TOTAL TRANSAKSI
+          _kartuDashboard(
+            'Total Transaksi',
+            totalTransaksi.toString(),
+            Icons.receipt_long,
+            Colors.blue,
+          ),
+
+          // KARTU TOTAL PENDAPATAN
+          _kartuDashboard(
+            'Total Nilai Setoran',
+            rupiah(totalPendapatan),
+            Icons.payments,
+            Colors.purple,
+          ),
+
+          const SizedBox(height: 20),
+
+          // JUDUL RIWAYAT
+          const Text(
+            'Transaksi Terbaru',
+            style: TextStyle(
+              fontSize: 19,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+
+          const SizedBox(height: 10),
+
+          // DAFTAR TRANSAKSI TERBARU
+          if (transaksiTerbaru.isEmpty)
+            const Card(
+              child: Padding(
+                padding: EdgeInsets.all(20),
+                child: Center(
+                  child: Text(
+                    'Belum ada transaksi setoran.',
+                  ),
+                ),
+              ),
+            )
+          else
+            ...transaksiTerbaru.map((item) {
+              return Card(
+                child: ListTile(
+                  leading: const CircleAvatar(
+                    backgroundColor: Color(0xFFDDF3E4),
+                    child: Icon(
+                      Icons.recycling,
+                      color: Color(0xFF16834A),
+                    ),
+                  ),
+
+                  title: Text(
+                    item['nama_nasabah'].toString(),
+                    style: const TextStyle(
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+
+                  subtitle: Text(
+                    '${item['jenis_sampah']} - '
+                    '${beratFormat(
+                      (item['berat'] as num).toDouble(),
+                    )} Kg',
+                  ),
+
+                  trailing: Text(
+                    rupiah(item['total'] as num),
+                    style: const TextStyle(
+                      color: Color(0xFF16834A),
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ),
+              );
+            }),
+
+          const SizedBox(height: 15),
+
+          // INFORMASI
+          Card(
+            color: const Color(0xFFE3F3E8),
+            child: const Padding(
+              padding: EdgeInsets.all(16),
+              child: Row(
+                children: [
+                  Icon(
+                    Icons.eco,
+                    color: Color(0xFF16834A),
+                    size: 35,
+                  ),
+                  SizedBox(width: 12),
+                  Expanded(
+                    child: Text(
+                      'Sampah Terpilah, Nilai Bertambah!',
+                      style: TextStyle(
+                        fontWeight: FontWeight.bold,
+                        color: Color(0xFF16834A),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // KOMPONEN KARTU DASHBOARD
+  Widget _kartuDashboard(
+    String judul,
+    String nilai,
+    IconData ikon,
+    Color warna,
+  ) {
+    return Card(
+      margin: const EdgeInsets.only(bottom: 12),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Row(
+          children: [
+            CircleAvatar(
+              backgroundColor: warna.withValues(alpha: 0.12),
+              child: Icon(
+                ikon,
+                color: warna,
+              ),
+            ),
+
+            const SizedBox(width: 15),
+
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    judul,
+                    style: const TextStyle(
+                      color: Colors.grey,
+                    ),
+                  ),
+
+                  const SizedBox(height: 5),
+
+                  Text(
+                    nilai,
+                    style: const TextStyle(
+                      fontSize: 21,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
         ),
-        const Text('Ringkasan pengelolaan bank sampah.'),
-        const SizedBox(height: 20),
-        const SummaryCard(
-          title: 'Total Nasabah',
-          value: '0',
-          icon: Icons.people,
-        ),
-        const SummaryCard(
-          title: 'Total Setoran',
-          value: '0 kg',
-          icon: Icons.recycling,
-        ),
-        const SummaryCard(
-          title: 'Transaksi',
-          value: '0',
-          icon: Icons.receipt_long,
-        ),
-      ],
+      ),
     );
   }
 }

@@ -564,6 +564,165 @@ class DBHelper {
     return (result.first['total'] as num?)?.toInt() ?? 0;
   }
 
+// =====================================
+  // REGISTER NASABAH SEKALIGUS MEMBUAT DATA NASABAH
+  // =====================================
+
+  static Future<int> registerNasabahAccount({
+    required String nama,
+    required String email,
+    required String password,
+    required String alamat,
+    required String noHp,
+  }) async {
+    final db = await database;
+
+    return await db.transaction((txn) async {
+      final userId = await txn.insert('users', {
+        'nama': nama.trim(),
+        'email': email.trim(),
+        'password': password,
+        'role': 'nasabah',
+      });
+
+      await txn.insert('nasabah', {
+        'user_id': userId,
+        'nama': nama.trim(),
+        'alamat': alamat.trim(),
+        'no_hp': noHp.trim(),
+        'saldo': 0,
+      });
+
+      return userId;
+    });
+  }
+
+  // =====================================
+  // MENGAMBIL DATA NASABAH BERDASARKAN ID
+  // =====================================
+
+  static Future<Map<String, dynamic>?> getNasabahById(
+    int id,
+  ) async {
+    final db = await database;
+
+    final result = await db.query(
+      'nasabah',
+      where: 'id = ?',
+      whereArgs: [id],
+    );
+
+    return result.isEmpty ? null : result.first;
+  }
+
+  // =====================================
+  // TRANSAKSI KHUSUS NASABAH
+  // =====================================
+
+  static Future<List<Map<String, dynamic>>>
+      getTransaksiByNasabahId(int nasabahId) async {
+    final db = await database;
+
+    return await db.query(
+      'transaksi',
+      where: 'nasabah_id = ?',
+      whereArgs: [nasabahId],
+      orderBy: 'id DESC',
+    );
+  }
+
+  // =====================================
+  // TOTAL BERAT SETORAN NASABAH
+  // =====================================
+
+  static Future<double> getTotalBeratNasabah(
+    int nasabahId,
+  ) async {
+    final db = await database;
+
+    final result = await db.rawQuery(
+      '''
+      SELECT SUM(berat) AS total
+      FROM transaksi
+      WHERE nasabah_id = ?
+      ''',
+      [nasabahId],
+    );
+
+    return (result.first['total'] as num?)?.toDouble() ?? 0;
+  }
+
+  // =====================================
+  // JUMLAH TRANSAKSI NASABAH
+  // =====================================
+
+  static Future<int> getJumlahTransaksiNasabah(
+    int nasabahId,
+  ) async {
+    final db = await database;
+
+    final result = await db.rawQuery(
+      '''
+      SELECT COUNT(*) AS jumlah
+      FROM transaksi
+      WHERE nasabah_id = ?
+      ''',
+      [nasabahId],
+    );
+
+    return (result.first['jumlah'] as num?)?.toInt() ?? 0;
+  }
+
+  // =====================================
+  // MENGUBAH PROFIL NASABAH
+  // =====================================
+
+  static Future<int> updateProfilNasabah({
+    required int nasabahId,
+    required String nama,
+    required String alamat,
+    required String noHp,
+  }) async {
+    final db = await database;
+
+    return await db.transaction((txn) async {
+      final nasabah = await txn.query(
+        'nasabah',
+        columns: ['user_id'],
+        where: 'id = ?',
+        whereArgs: [nasabahId],
+      );
+
+      if (nasabah.isEmpty) {
+        throw Exception('Data nasabah tidak ditemukan.');
+      }
+
+      final userId = nasabah.first['user_id'];
+
+      await txn.update(
+        'nasabah',
+        {
+          'nama': nama.trim(),
+          'alamat': alamat.trim(),
+          'no_hp': noHp.trim(),
+        },
+        where: 'id = ?',
+        whereArgs: [nasabahId],
+      );
+
+      if (userId != null) {
+        await txn.update(
+          'users',
+          {'nama': nama.trim()},
+          where: 'id = ?',
+          whereArgs: [userId],
+        );
+      }
+
+      return 1;
+    });
+  }
+  
   // =====================================
   // MENUTUP DATABASE
   // =====================================

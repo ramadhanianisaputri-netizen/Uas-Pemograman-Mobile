@@ -16,6 +16,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
   final namaController = TextEditingController();
   final emailController = TextEditingController();
   final passwordController = TextEditingController();
+  final alamatController = TextEditingController();
+  final noHpController = TextEditingController();
 
   bool obscurePassword = true;
 
@@ -24,6 +26,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
     namaController.dispose();
     emailController.dispose();
     passwordController.dispose();
+    alamatController.dispose();
+    noHpController.dispose();
     super.dispose();
   }
 
@@ -36,6 +40,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
       nama: namaController.text,
       email: emailController.text,
       password: passwordController.text,
+      alamat: alamatController.text,
+      noHp: noHpController.text,
     );
 
     if (!mounted) return;
@@ -52,9 +58,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
     } else {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(
-            auth.errorMessage ?? 'Pendaftaran gagal.',
-          ),
+          content: Text(auth.errorMessage ?? 'Pendaftaran gagal.'),
           backgroundColor: Colors.red,
         ),
       );
@@ -72,7 +76,6 @@ class _RegisterScreenState extends State<RegisterScreen> {
         backgroundColor: const Color(0xFF2E7D32),
         foregroundColor: Colors.white,
       ),
-
       body: SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(24),
@@ -108,6 +111,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
                 const SizedBox(height: 30),
 
+                // NAMA
                 TextFormField(
                   controller: namaController,
                   decoration: const InputDecoration(
@@ -121,13 +125,13 @@ class _RegisterScreenState extends State<RegisterScreen> {
                     if (value == null || value.trim().isEmpty) {
                       return 'Nama wajib diisi.';
                     }
-
                     return null;
                   },
                 ),
 
                 const SizedBox(height: 16),
 
+                // EMAIL
                 TextFormField(
                   controller: emailController,
                   keyboardType: TextInputType.emailAddress,
@@ -142,17 +146,58 @@ class _RegisterScreenState extends State<RegisterScreen> {
                     if (value == null || value.trim().isEmpty) {
                       return 'Email wajib diisi.';
                     }
-
                     if (!value.contains('@')) {
                       return 'Email tidak valid.';
                     }
-
                     return null;
                   },
                 ),
 
                 const SizedBox(height: 16),
 
+                // ALAMAT
+                TextFormField(
+                  controller: alamatController,
+                  maxLines: 2,
+                  decoration: const InputDecoration(
+                    labelText: 'Alamat Lengkap',
+                    prefixIcon: Icon(Icons.location_on_outlined),
+                    border: OutlineInputBorder(),
+                    filled: true,
+                    fillColor: Colors.white,
+                  ),
+                  validator: (value) {
+                    if (value == null || value.trim().isEmpty) {
+                      return 'Alamat wajib diisi.';
+                    }
+                    return null;
+                  },
+                ),
+
+                const SizedBox(height: 16),
+
+                // NOMOR HP
+                TextFormField(
+                  controller: noHpController,
+                  keyboardType: TextInputType.phone,
+                  decoration: const InputDecoration(
+                    labelText: 'Nomor HP',
+                    prefixIcon: Icon(Icons.phone_outlined),
+                    border: OutlineInputBorder(),
+                    filled: true,
+                    fillColor: Colors.white,
+                  ),
+                  validator: (value) {
+                    if (value == null || value.trim().isEmpty) {
+                      return 'Nomor HP wajib diisi.';
+                    }
+                    return null;
+                  },
+                ),
+
+                const SizedBox(height: 16),
+
+                // PASSWORD
                 TextFormField(
                   controller: passwordController,
                   obscureText: obscurePassword,
@@ -179,11 +224,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
                     if (value == null || value.isEmpty) {
                       return 'Password wajib diisi.';
                     }
-
                     if (value.length < 6) {
                       return 'Password minimal 6 karakter.';
                     }
-
                     return null;
                   },
                 ),
@@ -198,16 +241,15 @@ class _RegisterScreenState extends State<RegisterScreen> {
                       backgroundColor: const Color(0xFF2E7D32),
                       foregroundColor: Colors.white,
                     ),
-                    child: auth.isLoading
-                        ? const CircularProgressIndicator(
-                            color: Colors.white,
-                          )
-                        : const Text(
-                            'DAFTAR SEKARANG',
-                            style: TextStyle(
-                              fontWeight: FontWeight.bold,
+                    child:
+                        auth.isLoading
+                            ? const CircularProgressIndicator(
+                              color: Colors.white,
+                            )
+                            : const Text(
+                              'DAFTAR SEKARANG',
+                              style: TextStyle(fontWeight: FontWeight.bold),
                             ),
-                          ),
                   ),
                 ),
               ],
