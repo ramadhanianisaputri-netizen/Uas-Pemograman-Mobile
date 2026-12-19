@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-
 import '../providers/auth_provider.dart';
 
 class RegisterScreen extends StatefulWidget {
@@ -11,15 +10,13 @@ class RegisterScreen extends StatefulWidget {
 }
 
 class _RegisterScreenState extends State<RegisterScreen> {
-  final _formKey = GlobalKey<FormState>();
-
   final namaController = TextEditingController();
   final emailController = TextEditingController();
   final passwordController = TextEditingController();
   final alamatController = TextEditingController();
-  final noHpController = TextEditingController();
+  final hpController = TextEditingController();
 
-  bool obscurePassword = true;
+  bool sembunyikanPassword = true;
 
   @override
   void dispose() {
@@ -27,229 +24,159 @@ class _RegisterScreenState extends State<RegisterScreen> {
     emailController.dispose();
     passwordController.dispose();
     alamatController.dispose();
-    noHpController.dispose();
+    hpController.dispose();
     super.dispose();
   }
 
-  Future<void> handleRegister() async {
-    if (!_formKey.currentState!.validate()) return;
+  Future<void> daftar() async {
+    if (namaController.text.trim().isEmpty ||
+        emailController.text.trim().isEmpty ||
+        passwordController.text.isEmpty ||
+        alamatController.text.trim().isEmpty ||
+        hpController.text.trim().isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Semua data harus diisi.')),
+      );
+      return;
+    }
 
-    final auth = context.read<AuthProvider>();
+    if (passwordController.text.length < 6) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Password minimal 6 karakter.'),
+        ),
+      );
+      return;
+    }
 
-    final success = await auth.register(
+    final berhasil = await context.read<AuthProvider>().register(
       nama: namaController.text,
       email: emailController.text,
       password: passwordController.text,
       alamat: alamatController.text,
-      noHp: noHpController.text,
+      noHp: hpController.text,
     );
 
     if (!mounted) return;
 
-    if (success) {
+    if (berhasil) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Pendaftaran berhasil. Silakan login.'),
-          backgroundColor: Colors.green,
+          content: Text('Registrasi berhasil. Silakan login.'),
         ),
       );
-
       Navigator.pop(context);
     } else {
+      final pesan = context.read<AuthProvider>().errorMessage ??
+          'Registrasi gagal.';
+
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(auth.errorMessage ?? 'Pendaftaran gagal.'),
-          backgroundColor: Colors.red,
-        ),
+        SnackBar(content: Text(pesan)),
       );
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    final auth = context.watch<AuthProvider>();
+    final loading = context.watch<AuthProvider>().isLoading;
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF1F8E9),
-      appBar: AppBar(
-        title: const Text('Registrasi Nasabah'),
-        backgroundColor: const Color(0xFF2E7D32),
-        foregroundColor: Colors.white,
-      ),
-      body: SafeArea(
+      appBar: AppBar(title: const Text('Daftar Akun')),
+      body: Center(
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(24),
-          child: Form(
-            key: _formKey,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 450),
             child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 const Icon(
                   Icons.person_add_alt_1,
-                  size: 75,
-                  color: Color(0xFF2E7D32),
+                  size: 65,
+                  color: Color(0xFF16834A),
                 ),
-
                 const SizedBox(height: 15),
-
                 const Text(
-                  'Buat Akun SampahCuan',
-                  textAlign: TextAlign.center,
+                  'Registrasi Nasabah',
                   style: TextStyle(
-                    fontSize: 23,
+                    fontSize: 24,
                     fontWeight: FontWeight.bold,
-                    color: Color(0xFF2E7D32),
                   ),
                 ),
-
-                const SizedBox(height: 8),
-
-                const Text(
-                  'Daftarkan diri Anda sebagai nasabah bank sampah.',
-                  textAlign: TextAlign.center,
-                ),
-
-                const SizedBox(height: 30),
-
-                // NAMA
-                TextFormField(
+                const SizedBox(height: 25),
+                TextField(
                   controller: namaController,
                   decoration: const InputDecoration(
-                    labelText: 'Nama Lengkap',
-                    prefixIcon: Icon(Icons.person_outline),
+                    labelText: 'Nama lengkap',
                     border: OutlineInputBorder(),
-                    filled: true,
-                    fillColor: Colors.white,
+                    prefixIcon: Icon(Icons.person),
                   ),
-                  validator: (value) {
-                    if (value == null || value.trim().isEmpty) {
-                      return 'Nama wajib diisi.';
-                    }
-                    return null;
-                  },
                 ),
-
-                const SizedBox(height: 16),
-
-                // EMAIL
-                TextFormField(
+                const SizedBox(height: 14),
+                TextField(
                   controller: emailController,
                   keyboardType: TextInputType.emailAddress,
                   decoration: const InputDecoration(
                     labelText: 'Email',
-                    prefixIcon: Icon(Icons.email_outlined),
                     border: OutlineInputBorder(),
-                    filled: true,
-                    fillColor: Colors.white,
+                    prefixIcon: Icon(Icons.email),
                   ),
-                  validator: (value) {
-                    if (value == null || value.trim().isEmpty) {
-                      return 'Email wajib diisi.';
-                    }
-                    if (!value.contains('@')) {
-                      return 'Email tidak valid.';
-                    }
-                    return null;
-                  },
                 ),
-
-                const SizedBox(height: 16),
-
-                // ALAMAT
-                TextFormField(
-                  controller: alamatController,
-                  maxLines: 2,
-                  decoration: const InputDecoration(
-                    labelText: 'Alamat Lengkap',
-                    prefixIcon: Icon(Icons.location_on_outlined),
-                    border: OutlineInputBorder(),
-                    filled: true,
-                    fillColor: Colors.white,
-                  ),
-                  validator: (value) {
-                    if (value == null || value.trim().isEmpty) {
-                      return 'Alamat wajib diisi.';
-                    }
-                    return null;
-                  },
-                ),
-
-                const SizedBox(height: 16),
-
-                // NOMOR HP
-                TextFormField(
-                  controller: noHpController,
-                  keyboardType: TextInputType.phone,
-                  decoration: const InputDecoration(
-                    labelText: 'Nomor HP',
-                    prefixIcon: Icon(Icons.phone_outlined),
-                    border: OutlineInputBorder(),
-                    filled: true,
-                    fillColor: Colors.white,
-                  ),
-                  validator: (value) {
-                    if (value == null || value.trim().isEmpty) {
-                      return 'Nomor HP wajib diisi.';
-                    }
-                    return null;
-                  },
-                ),
-
-                const SizedBox(height: 16),
-
-                // PASSWORD
-                TextFormField(
+                const SizedBox(height: 14),
+                TextField(
                   controller: passwordController,
-                  obscureText: obscurePassword,
+                  obscureText: sembunyikanPassword,
                   decoration: InputDecoration(
                     labelText: 'Password',
-                    prefixIcon: const Icon(Icons.lock_outline),
+                    border: const OutlineInputBorder(),
+                    prefixIcon: const Icon(Icons.lock),
                     suffixIcon: IconButton(
                       icon: Icon(
-                        obscurePassword
-                            ? Icons.visibility_off
-                            : Icons.visibility,
+                        sembunyikanPassword
+                            ? Icons.visibility
+                            : Icons.visibility_off,
                       ),
                       onPressed: () {
                         setState(() {
-                          obscurePassword = !obscurePassword;
+                          sembunyikanPassword = !sembunyikanPassword;
                         });
                       },
                     ),
-                    border: const OutlineInputBorder(),
-                    filled: true,
-                    fillColor: Colors.white,
                   ),
-                  validator: (value) {
-                    if (value == null || value.isEmpty) {
-                      return 'Password wajib diisi.';
-                    }
-                    if (value.length < 6) {
-                      return 'Password minimal 6 karakter.';
-                    }
-                    return null;
-                  },
                 ),
-
-                const SizedBox(height: 25),
-
+                const SizedBox(height: 14),
+                TextField(
+                  controller: alamatController,
+                  decoration: const InputDecoration(
+                    labelText: 'Alamat',
+                    border: OutlineInputBorder(),
+                    prefixIcon: Icon(Icons.location_on),
+                  ),
+                ),
+                const SizedBox(height: 14),
+                TextField(
+                  controller: hpController,
+                  keyboardType: TextInputType.phone,
+                  decoration: const InputDecoration(
+                    labelText: 'Nomor HP',
+                    border: OutlineInputBorder(),
+                    prefixIcon: Icon(Icons.phone),
+                  ),
+                ),
+                const SizedBox(height: 22),
                 SizedBox(
-                  height: 52,
+                  width: double.infinity,
                   child: ElevatedButton(
-                    onPressed: auth.isLoading ? null : handleRegister,
+                    onPressed: loading ? null : daftar,
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF2E7D32),
+                      backgroundColor: const Color(0xFF16834A),
                       foregroundColor: Colors.white,
+                      padding: const EdgeInsets.all(16),
                     ),
-                    child:
-                        auth.isLoading
-                            ? const CircularProgressIndicator(
-                              color: Colors.white,
-                            )
-                            : const Text(
-                              'DAFTAR SEKARANG',
-                              style: TextStyle(fontWeight: FontWeight.bold),
-                            ),
+                    child: loading
+                        ? const CircularProgressIndicator(
+                            color: Colors.white,
+                          )
+                        : const Text('Daftar Sekarang'),
                   ),
                 ),
               ],
@@ -259,4 +186,4 @@ class _RegisterScreenState extends State<RegisterScreen> {
       ),
     );
   }
-}
+} 

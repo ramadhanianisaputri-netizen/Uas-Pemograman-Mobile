@@ -1,4 +1,5 @@
 import 'providers/auth_provider.dart';
+import 'screens/register_screen.dart';
 import 'database/db_helper.dart';
 import 'screens/transaction_page.dart';
 import 'screens/waste_page.dart';
@@ -83,11 +84,68 @@ const Color latar = Color(0xFFF4F8F4);
 // HALAMAN LOGIN
 // ======================================
 
-class LoginScreen extends StatelessWidget {
+class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
 
   @override
+  State<LoginScreen> createState() => _LoginScreenState();
+}
+
+class _LoginScreenState extends State<LoginScreen> {
+  final emailController = TextEditingController();
+  final passwordController = TextEditingController();
+
+  bool sembunyikanPassword = true;
+
+  @override
+  void dispose() {
+    emailController.dispose();
+    passwordController.dispose();
+    super.dispose();
+  }
+
+  Future<void> masuk() async {
+    if (emailController.text.trim().isEmpty ||
+        passwordController.text.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Email dan password harus diisi.'),
+        ),
+      );
+      return;
+    }
+
+    final auth = context.read<AuthProvider>();
+
+    final berhasil = await auth.login(
+      email: emailController.text,
+      password: passwordController.text,
+    );
+
+    if (!mounted) return;
+
+    if (berhasil) {
+      final role = auth.currentUser!['role'] as String;
+
+      Navigator.pushReplacement(
+        context,
+        MaterialPageRoute(
+          builder: (_) => MainScreen(role: role),
+        ),
+      );
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(auth.errorMessage ?? 'Login gagal.'),
+        ),
+      );
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final loading = context.watch<AuthProvider>().isLoading;
+
     return Scaffold(
       body: Center(
         child: SingleChildScrollView(
@@ -99,10 +157,10 @@ class LoginScreen extends StatelessWidget {
               children: [
                 const Icon(
                   Icons.recycling,
-                  size: 90,
+                  size: 85,
                   color: hijau,
                 ),
-                const SizedBox(height: 15),
+                const SizedBox(height: 12),
                 const Text(
                   'SampahCuan',
                   style: TextStyle(
@@ -111,33 +169,80 @@ class LoginScreen extends StatelessWidget {
                     color: hijau,
                   ),
                 ),
+                const Text('Sampah Terpilah, Nilai Bertambah!'),
+                const SizedBox(height: 35),
                 const Text(
-                  'Sampah Terpilah, Nilai Bertambah!',
-                  style: TextStyle(fontSize: 15),
-                ),
-                const SizedBox(height: 45),
-                const Text(
-                  'Masuk Sebagai',
+                  'Login Akun',
                   style: TextStyle(
-                    fontSize: 22,
+                    fontSize: 23,
                     fontWeight: FontWeight.bold,
                   ),
                 ),
-                const SizedBox(height: 20),
-                roleCard(
-                  context,
-                  'Nasabah',
-                  'Setor sampah dan pantau saldo',
-                  Icons.person,
-                  'nasabah',
+                const SizedBox(height: 22),
+                TextField(
+                  controller: emailController,
+                  keyboardType: TextInputType.emailAddress,
+                  decoration: const InputDecoration(
+                    labelText: 'Email',
+                    prefixIcon: Icon(Icons.email),
+                    border: OutlineInputBorder(),
+                  ),
                 ),
                 const SizedBox(height: 15),
-                roleCard(
-                  context,
-                  'Admin',
-                  'Kelola nasabah dan transaksi',
-                  Icons.admin_panel_settings,
-                  'admin',
+                TextField(
+                  controller: passwordController,
+                  obscureText: sembunyikanPassword,
+                  decoration: InputDecoration(
+                    labelText: 'Password',
+                    prefixIcon: const Icon(Icons.lock),
+                    border: const OutlineInputBorder(),
+                    suffixIcon: IconButton(
+                      icon: Icon(
+                        sembunyikanPassword
+                            ? Icons.visibility
+                            : Icons.visibility_off,
+                      ),
+                      onPressed: () {
+                        setState(() {
+                          sembunyikanPassword = !sembunyikanPassword;
+                        });
+                      },
+                    ),
+                  ),
+                  onSubmitted: (_) => masuk(),
+                ),
+                const SizedBox(height: 22),
+                SizedBox(
+                  width: double.infinity,
+                  child: ElevatedButton(
+                    onPressed: loading ? null : masuk,
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: hijau,
+                      foregroundColor: Colors.white,
+                      padding: const EdgeInsets.all(16),
+                    ),
+                    child: loading
+                        ? const CircularProgressIndicator(
+                            color: Colors.white,
+                          )
+                        : const Text('Masuk'),
+                  ),
+                ),
+                const SizedBox(height: 15),
+                TextButton(
+                  onPressed: () {
+                    context.read<AuthProvider>().logout();
+                    
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => const RegisterScreen(),
+                      ),
+                    );
+                  },
+                  child: const Text(
+                    'Belum punya akun? Daftar sekarang',
+                  ),
                 ),
               ],
             ),
@@ -146,42 +251,8 @@ class LoginScreen extends StatelessWidget {
       ),
     );
   }
-
-  Widget roleCard(
-    BuildContext context,
-    String title,
-    String description,
-    IconData icon,
-    String role,
-  ) {
-    return Card(
-      elevation: 2,
-      child: ListTile(
-        contentPadding: const EdgeInsets.all(18),
-        leading: CircleAvatar(
-          backgroundColor: Colors.green.shade100,
-          child: Icon(icon, color: hijau),
-        ),
-        title: Text(
-          title,
-          style: const TextStyle(fontWeight: FontWeight.bold),
-        ),
-        subtitle: Text(description),
-        trailing: const Icon(Icons.arrow_forward_ios),
-        onTap: () {
-          context.read<AppProvider>().setRole(role);
-
-          Navigator.pushReplacement(
-            context,
-            MaterialPageRoute(
-              builder: (_) => MainScreen(role: role),
-            ),
-          );
-        },
-      ),
-    );
-  }
 }
+
 
 // ======================================
 // HALAMAN UTAMA
@@ -304,95 +375,200 @@ class _MainScreenState extends State<MainScreen> {
 // DASHBOARD NASABAH
 // ======================================
 
-class CustomerDashboard extends StatelessWidget {
+class CustomerDashboard extends StatefulWidget {
   const CustomerDashboard({super.key});
 
   @override
-  Widget build(BuildContext context) {
-    return ListView(
-      padding: const EdgeInsets.all(18),
-      children: [
-        const Text(
-          'Halo, Nasabah!',
-          style: TextStyle(
-            fontSize: 25,
-            fontWeight: FontWeight.bold,
-          ),
+  State<CustomerDashboard> createState() => _CustomerDashboardState();
+}
+
+class _CustomerDashboardState extends State<CustomerDashboard> {
+  String nama = 'Nasabah';
+  int saldo = 0;
+  double totalBerat = 0;
+  int totalTransaksi = 0;
+  bool loading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    muatDashboard();
+  }
+
+  Future<void> muatDashboard() async {
+    try {
+      final user = context.read<AuthProvider>().currentUser;
+
+      if (user == null) {
+        setState(() => loading = false);
+        return;
+      }
+
+      final nasabah = await DBHelper.getNasabahByUserId(user['id']);
+
+      if (nasabah != null) {
+        final berat = await DBHelper.getTotalBeratNasabah(
+          nasabah['id'],
+        );
+
+        final jumlah = await DBHelper.getJumlahTransaksiNasabah(
+          nasabah['id'],
+        );
+
+        if (!mounted) return;
+
+        setState(() {
+          nama = nasabah['nama']?.toString() ?? 'Nasabah';
+          saldo = (nasabah['saldo'] as num?)?.toInt() ?? 0;
+          totalBerat = (berat as num).toDouble();
+          totalTransaksi = jumlah;
+          loading = false;
+        });
+      } else {
+        if (!mounted) return;
+        setState(() {
+          nama = user['nama']?.toString() ?? 'Nasabah';
+          loading = false;
+        });
+      }
+    } catch (e) {
+      if (!mounted) return;
+
+      setState(() {
+        loading = false;
+      });
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Gagal memuat dashboard: $e'),
         ),
-        const Text('Selamat datang di SampahCuan.'),
-        const SizedBox(height: 20),
-        Container(
-          padding: const EdgeInsets.all(22),
-          decoration: BoxDecoration(
-            color: hijau,
-            borderRadius: BorderRadius.circular(18),
+      );
+    }
+  }
+
+  String rupiah(num angka) {
+    final nilai = angka.round().toString();
+    final hasil = StringBuffer();
+
+    for (int i = 0; i < nilai.length; i++) {
+      if (i > 0 && (nilai.length - i) % 3 == 0) {
+        hasil.write('.');
+      }
+      hasil.write(nilai[i]);
+    }
+
+    return 'Rp${hasil.toString()}';
+  }
+
+  String formatBerat(double angka) {
+    if (angka % 1 == 0) {
+      return angka.toInt().toString();
+    }
+    return angka.toStringAsFixed(2);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (loading) {
+      return const Center(
+        child: CircularProgressIndicator(),
+      );
+    }
+
+    return RefreshIndicator(
+      onRefresh: muatDashboard,
+      child: ListView(
+        padding: const EdgeInsets.all(18),
+        children: [
+          Text(
+            'Halo, $nama!',
+            style: const TextStyle(
+              fontSize: 25,
+              fontWeight: FontWeight.bold,
+            ),
           ),
-          child: const Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+          const Text('Selamat datang di SampahCuan.'),
+
+          const SizedBox(height: 20),
+
+          Container(
+            padding: const EdgeInsets.all(22),
+            decoration: BoxDecoration(
+              color: hijau,
+              borderRadius: BorderRadius.circular(18),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'Total Saldo',
+                  style: TextStyle(color: Colors.white),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  rupiah(saldo),
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 32,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                const Text(
+                  'Saldo hasil setoran sampah',
+                  style: TextStyle(color: Colors.white70),
+                ),
+              ],
+            ),
+          ),
+
+          const SizedBox(height: 20),
+
+          Row(
             children: [
-              Text(
-                'Total Saldo',
-                style: TextStyle(color: Colors.white),
-              ),
-              SizedBox(height: 8),
-              Text(
-                'Rp0',
-                style: TextStyle(
-                  color: Colors.white,
-                  fontSize: 32,
-                  fontWeight: FontWeight.bold,
+              Expanded(
+                child: SummaryCard(
+                  title: 'Total Sampah',
+                  value: '${formatBerat(totalBerat)} kg',
+                  icon: Icons.recycling,
                 ),
               ),
-              Text(
-                'Saldo hasil setoran sampah',
-                style: TextStyle(color: Colors.white70),
+              const SizedBox(width: 12),
+              Expanded(
+                child: SummaryCard(
+                  title: 'Transaksi',
+                  value: totalTransaksi.toString(),
+                  icon: Icons.receipt_long,
+                ),
               ),
             ],
           ),
-        ),
-        const SizedBox(height: 20),
-        const Row(
-          children: [
-            Expanded(
-              child: SummaryCard(
-                title: 'Total Sampah',
-                value: '0 kg',
-                icon: Icons.recycling,
-              ),
-            ),
-            SizedBox(width: 12),
-            Expanded(
-              child: SummaryCard(
-                title: 'Transaksi',
-                value: '0',
-                icon: Icons.receipt_long,
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 25),
-        const Text(
-          'Informasi Lingkungan',
-          style: TextStyle(
-            fontSize: 19,
-            fontWeight: FontWeight.bold,
-          ),
-        ),
-        const Card(
-          child: ListTile(
-            leading: Icon(
-              Icons.eco,
-              color: hijau,
-              size: 35,
-            ),
-            title: Text('Ayo Pilah Sampah!'),
-            subtitle: Text(
-              'Sampah yang dipilah dengan baik '
-              'dapat memiliki nilai ekonomi.',
+
+          const SizedBox(height: 25),
+
+          const Text(
+            'Informasi Lingkungan',
+            style: TextStyle(
+              fontSize: 19,
+              fontWeight: FontWeight.bold,
             ),
           ),
-        ),
-      ],
+
+          const Card(
+            child: ListTile(
+              leading: Icon(
+                Icons.eco,
+                color: hijau,
+                size: 35,
+              ),
+              title: Text('Ayo Pilah Sampah!'),
+              subtitle: Text(
+                'Sampah yang dipilah dengan baik '
+                'dapat memiliki nilai ekonomi.',
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
