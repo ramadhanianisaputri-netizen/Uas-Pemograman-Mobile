@@ -27,23 +27,15 @@ class DBHelper {
 
     return await openDatabase(
       path,
-      version: 3,
-
-      // Mengaktifkan foreign key
+      version: 4,
       onConfigure: (db) async {
         await db.execute('PRAGMA foreign_keys = ON');
       },
-
-      // Membuat database baru
       onCreate: (db, version) async {
         await _createTables(db);
         await _insertInitialData(db);
       },
-
-      // Memperbarui struktur database
       onUpgrade: (db, oldVersion, newVersion) async {
-
-        // MIGRASI VERSI 1 KE VERSI 2
         if (oldVersion < 2) {
           await db.execute('''
             CREATE TABLE IF NOT EXISTS users (
@@ -70,7 +62,6 @@ class DBHelper {
           );
         }
 
-        // MIGRASI VERSI 2 KE VERSI 3
         if (oldVersion < 3) {
           await _addColumnIfMissing(
             db,
@@ -84,6 +75,10 @@ class DBHelper {
             idx_nasabah_user_id
             ON nasabah(user_id)
           ''');
+        }
+
+        if (oldVersion < 4) {
+          await _createPengajuanTable(db);
         }
       },
     );
@@ -102,12 +97,9 @@ class DBHelper {
       'PRAGMA table_info($table)',
     );
 
-    return result.any(
-      (row) => row['name'] == column,
-    );
+    return result.any((row) => row['name'] == column);
   }
 
-  // Menambahkan kolom jika belum tersedia
   static Future<void> _addColumnIfMissing(
     DatabaseExecutor db,
     String table,
@@ -128,12 +120,34 @@ class DBHelper {
   }
 
   // =====================================
+  // MEMBUAT TABEL PENGAJUAN
+  // =====================================
+
+  static Future<void> _createPengajuanTable(
+    DatabaseExecutor db,
+  ) async {
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS pengajuan (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        nasabah_id INTEGER NOT NULL,
+        nama_nasabah TEXT NOT NULL,
+        jenis_sampah TEXT NOT NULL,
+        berat REAL NOT NULL,
+        harga INTEGER NOT NULL,
+        total INTEGER NOT NULL,
+        tanggal TEXT NOT NULL,
+        status TEXT NOT NULL DEFAULT 'Menunggu',
+        FOREIGN KEY (nasabah_id)
+          REFERENCES nasabah(id)
+      )
+    ''');
+  }
+
+  // =====================================
   // MEMBUAT SEMUA TABEL
   // =====================================
 
   static Future<void> _createTables(Database db) async {
-
-    // TABEL USERS
     await db.execute('''
       CREATE TABLE IF NOT EXISTS users (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -144,7 +158,6 @@ class DBHelper {
       )
     ''');
 
-    // TABEL NASABAH
     await db.execute('''
       CREATE TABLE IF NOT EXISTS nasabah (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -156,7 +169,6 @@ class DBHelper {
       )
     ''');
 
-    // TABEL JENIS SAMPAH
     await db.execute('''
       CREATE TABLE IF NOT EXISTS jenis_sampah (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -165,7 +177,6 @@ class DBHelper {
       )
     ''');
 
-    // TABEL TRANSAKSI
     await db.execute('''
       CREATE TABLE IF NOT EXISTS transaksi (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -180,13 +191,17 @@ class DBHelper {
           REFERENCES nasabah(id)
       )
     ''');
+
+    await _createPengajuanTable(db);
   }
 
   // =====================================
   // DATA AWAL JENIS SAMPAH
   // =====================================
 
-  static Future<void> _insertInitialData(Database db) async {
+  static Future<void> _insertInitialData(
+    Database db,
+  ) async {
     final dataSampah = [
       {'nama': 'Plastik', 'harga': 3000},
       {'nama': 'Kertas', 'harga': 2500},
@@ -201,10 +216,9 @@ class DBHelper {
   }
 
   // =====================================
-  // BAGIAN AKUN PENGGUNA
+  // AKUN PENGGUNA
   // =====================================
 
-  // REGISTRASI
   static Future<int> registerUser(
     String nama,
     String email,
@@ -221,7 +235,6 @@ class DBHelper {
     });
   }
 
-  // LOGIN
   static Future<Map<String, dynamic>?> loginUser(
     String email,
     String password,
@@ -234,18 +247,42 @@ class DBHelper {
       whereArgs: [email, password],
     );
 
-    if (result.isNotEmpty) {
-      return result.first;
-    }
+    return result.isNotEmpty ? result.first : null;
+  }
 
-    return null;
+  static Future<int> registerNasabahAccount({
+    required String nama,
+    required String email,
+    required String password,
+    required String alamat,
+    required String noHp,
+  }) async {
+    final db = await database;
+
+    return await db.transaction((txn) async {
+      final userId = await txn.insert('users', {
+        'nama': nama.trim(),
+        'email': email.trim(),
+        'password': password,
+        'role': 'nasabah',
+      });
+
+      await txn.insert('nasabah', {
+        'user_id': userId,
+        'nama': nama.trim(),
+        'alamat': alamat.trim(),
+        'no_hp': noHp.trim(),
+        'saldo': 0,
+      });
+
+      return userId;
+    });
   }
 
   // =====================================
-  // BAGIAN NASABAH
+  // DATA NASABAH
   // =====================================
 
-  // MENAMPILKAN NASABAH
   static Future<List<Map<String, dynamic>>> getNasabah() async {
     final db = await database;
 
@@ -255,7 +292,6 @@ class DBHelper {
     );
   }
 
-  // MENCARI NASABAH BERDASARKAN USER ID
   static Future<Map<String, dynamic>?> getNasabahByUserId(
     int userId,
   ) async {
@@ -267,14 +303,23 @@ class DBHelper {
       whereArgs: [userId],
     );
 
-    if (result.isNotEmpty) {
-      return result.first;
-    }
-
-    return null;
+    return result.isNotEmpty ? result.first : null;
   }
 
-  // MENAMBAHKAN NASABAH
+  static Future<Map<String, dynamic>?> getNasabahById(
+    int id,
+  ) async {
+    final db = await database;
+
+    final result = await db.query(
+      'nasabah',
+      where: 'id = ?',
+      whereArgs: [id],
+    );
+
+    return result.isNotEmpty ? result.first : null;
+  }
+
   static Future<int> tambahNasabah(
     String nama,
     String alamat,
@@ -292,7 +337,6 @@ class DBHelper {
     });
   }
 
-  // MENGEDIT NASABAH
   static Future<int> editNasabah(
     int id,
     String nama,
@@ -313,7 +357,6 @@ class DBHelper {
     );
   }
 
-  // MENGHAPUS NASABAH
   static Future<int> hapusNasabah(int id) async {
     final db = await database;
 
@@ -325,11 +368,11 @@ class DBHelper {
   }
 
   // =====================================
-  // BAGIAN JENIS SAMPAH
+  // JENIS SAMPAH
   // =====================================
 
-  // MENAMPILKAN JENIS SAMPAH
-  static Future<List<Map<String, dynamic>>> getJenisSampah() async {
+  static Future<List<Map<String, dynamic>>>
+      getJenisSampah() async {
     final db = await database;
 
     return await db.query(
@@ -338,7 +381,6 @@ class DBHelper {
     );
   }
 
-  // MENAMBAHKAN JENIS SAMPAH
   static Future<int> tambahSampah(
     String nama,
     int harga,
@@ -351,7 +393,6 @@ class DBHelper {
     });
   }
 
-  // MENGEDIT JENIS SAMPAH
   static Future<int> editSampah(
     int id,
     String nama,
@@ -370,7 +411,6 @@ class DBHelper {
     );
   }
 
-  // MENGHAPUS JENIS SAMPAH
   static Future<int> hapusSampah(int id) async {
     final db = await database;
 
@@ -382,11 +422,11 @@ class DBHelper {
   }
 
   // =====================================
-  // BAGIAN TRANSAKSI
+  // TRANSAKSI
   // =====================================
 
-  // MENAMPILKAN TRANSAKSI
-  static Future<List<Map<String, dynamic>>> getTransaksi() async {
+  static Future<List<Map<String, dynamic>>>
+      getTransaksi() async {
     final db = await database;
 
     return await db.query(
@@ -395,7 +435,18 @@ class DBHelper {
     );
   }
 
-  // MENAMBAHKAN TRANSAKSI DAN MENAMBAH SALDO
+  static Future<List<Map<String, dynamic>>>
+      getTransaksiByNasabahId(int nasabahId) async {
+    final db = await database;
+
+    return await db.query(
+      'transaksi',
+      where: 'nasabah_id = ?',
+      whereArgs: [nasabahId],
+      orderBy: 'id DESC',
+    );
+  }
+
   static Future<int> tambahTransaksi({
     required int nasabahId,
     required String namaNasabah,
@@ -405,6 +456,10 @@ class DBHelper {
     required String tanggal,
   }) async {
     final db = await database;
+
+    if (berat <= 0) {
+      throw Exception('Berat harus lebih dari 0.');
+    }
 
     final total = (berat * harga).round();
 
@@ -439,7 +494,6 @@ class DBHelper {
     });
   }
 
-  // MENGEDIT TRANSAKSI DAN MENYESUAIKAN SALDO
   static Future<int> editTransaksi({
     required int id,
     required int nasabahId,
@@ -450,6 +504,10 @@ class DBHelper {
     required String tanggal,
   }) async {
     final db = await database;
+
+    if (berat <= 0) {
+      throw Exception('Berat harus lebih dari 0.');
+    }
 
     final total = (berat * harga).round();
 
@@ -476,12 +534,10 @@ class DBHelper {
       }
 
       final transaksiLama = lama.first;
-
       final idNasabahLama =
           transaksiLama['nasabah_id'] as int;
-
       final totalLama =
-          transaksiLama['total'] as int;
+          (transaksiLama['total'] as num).toInt();
 
       if (idNasabahLama == nasabahId) {
         await txn.rawUpdate(
@@ -517,7 +573,6 @@ class DBHelper {
     });
   }
 
-  // MENGHAPUS TRANSAKSI DAN MENGEMBALIKAN SALDO
   static Future<int> hapusTransaksi(int id) async {
     final db = await database;
 
@@ -528,14 +583,11 @@ class DBHelper {
         whereArgs: [id],
       );
 
-      if (result.isEmpty) {
-        return 0;
-      }
+      if (result.isEmpty) return 0;
 
       final data = result.first;
-
       final nasabahId = data['nasabah_id'] as int;
-      final total = data['total'] as int;
+      final total = (data['total'] as num).toInt();
 
       await txn.rawUpdate(
         'UPDATE nasabah SET saldo = saldo - ? WHERE id = ?',
@@ -551,7 +603,7 @@ class DBHelper {
   }
 
   // =====================================
-  // TOTAL SELURUH SALDO NASABAH
+  // TOTAL SALDO
   // =====================================
 
   static Future<int> getTotalSaldo() async {
@@ -564,75 +616,8 @@ class DBHelper {
     return (result.first['total'] as num?)?.toInt() ?? 0;
   }
 
-// =====================================
-  // REGISTER NASABAH SEKALIGUS MEMBUAT DATA NASABAH
   // =====================================
-
-  static Future<int> registerNasabahAccount({
-    required String nama,
-    required String email,
-    required String password,
-    required String alamat,
-    required String noHp,
-  }) async {
-    final db = await database;
-
-    return await db.transaction((txn) async {
-      final userId = await txn.insert('users', {
-        'nama': nama.trim(),
-        'email': email.trim(),
-        'password': password,
-        'role': 'nasabah',
-      });
-
-      await txn.insert('nasabah', {
-        'user_id': userId,
-        'nama': nama.trim(),
-        'alamat': alamat.trim(),
-        'no_hp': noHp.trim(),
-        'saldo': 0,
-      });
-
-      return userId;
-    });
-  }
-
-  // =====================================
-  // MENGAMBIL DATA NASABAH BERDASARKAN ID
-  // =====================================
-
-  static Future<Map<String, dynamic>?> getNasabahById(
-    int id,
-  ) async {
-    final db = await database;
-
-    final result = await db.query(
-      'nasabah',
-      where: 'id = ?',
-      whereArgs: [id],
-    );
-
-    return result.isEmpty ? null : result.first;
-  }
-
-  // =====================================
-  // TRANSAKSI KHUSUS NASABAH
-  // =====================================
-
-  static Future<List<Map<String, dynamic>>>
-      getTransaksiByNasabahId(int nasabahId) async {
-    final db = await database;
-
-    return await db.query(
-      'transaksi',
-      where: 'nasabah_id = ?',
-      whereArgs: [nasabahId],
-      orderBy: 'id DESC',
-    );
-  }
-
-  // =====================================
-  // TOTAL BERAT SETORAN NASABAH
+  // RIWAYAT DAN STATISTIK NASABAH
   // =====================================
 
   static Future<double> getTotalBeratNasabah(
@@ -652,10 +637,6 @@ class DBHelper {
     return (result.first['total'] as num?)?.toDouble() ?? 0;
   }
 
-  // =====================================
-  // JUMLAH TRANSAKSI NASABAH
-  // =====================================
-
   static Future<int> getJumlahTransaksiNasabah(
     int nasabahId,
   ) async {
@@ -674,7 +655,7 @@ class DBHelper {
   }
 
   // =====================================
-  // MENGUBAH PROFIL NASABAH
+  // EDIT PROFIL NASABAH
   // =====================================
 
   static Future<int> updateProfilNasabah({
@@ -722,7 +703,156 @@ class DBHelper {
       return 1;
     });
   }
-  
+
+  // =====================================
+  // PENGAJUAN SETORAN NASABAH
+  // =====================================
+
+  static Future<int> ajukanSetoran({
+    required int nasabahId,
+    required String namaNasabah,
+    required String jenisSampah,
+    required double berat,
+    required int harga,
+    required String tanggal,
+  }) async {
+    final db = await database;
+
+    if (berat <= 0 || harga <= 0) {
+      throw Exception('Berat dan harga harus lebih dari 0.');
+    }
+
+    final nasabah = await db.query(
+      'nasabah',
+      where: 'id = ?',
+      whereArgs: [nasabahId],
+    );
+
+    if (nasabah.isEmpty) {
+      throw Exception('Data nasabah tidak ditemukan.');
+    }
+
+    final total = (berat * harga).round();
+
+    return await db.insert('pengajuan', {
+      'nasabah_id': nasabahId,
+      'nama_nasabah': namaNasabah,
+      'jenis_sampah': jenisSampah,
+      'berat': berat,
+      'harga': harga,
+      'total': total,
+      'tanggal': tanggal,
+      'status': 'Menunggu',
+    });
+  }
+
+  // =====================================
+  // MENAMPILKAN SEMUA PENGAJUAN
+  // =====================================
+
+  static Future<List<Map<String, dynamic>>>
+      getPengajuan() async {
+    final db = await database;
+
+    return await db.query(
+      'pengajuan',
+      orderBy: 'id DESC',
+    );
+  }
+
+  // =====================================
+  // PENGAJUAN BERDASARKAN NASABAH
+  // =====================================
+
+  static Future<List<Map<String, dynamic>>>
+      getPengajuanByNasabahId(int nasabahId) async {
+    final db = await database;
+
+    return await db.query(
+      'pengajuan',
+      where: 'nasabah_id = ?',
+      whereArgs: [nasabahId],
+      orderBy: 'id DESC',
+    );
+  }
+
+  // =====================================
+  // ADMIN MEMPROSES PENGAJUAN
+  // =====================================
+
+  static Future<void> prosesPengajuan({
+    required int pengajuanId,
+    required bool diterima,
+  }) async {
+    final db = await database;
+
+    await db.transaction((txn) async {
+      final hasil = await txn.query(
+        'pengajuan',
+        where: 'id = ?',
+        whereArgs: [pengajuanId],
+      );
+
+      if (hasil.isEmpty) {
+        throw Exception('Pengajuan tidak ditemukan.');
+      }
+
+      final data = hasil.first;
+
+      if (data['status'] != 'Menunggu') {
+        throw Exception('Pengajuan sudah diproses.');
+      }
+
+      if (diterima) {
+        final nasabahId = data['nasabah_id'] as int;
+        final total = (data['total'] as num).toInt();
+
+        final nasabah = await txn.query(
+          'nasabah',
+          where: 'id = ?',
+          whereArgs: [nasabahId],
+        );
+
+        if (nasabah.isEmpty) {
+          throw Exception('Data nasabah tidak ditemukan.');
+        }
+
+        // MEMASUKKAN KE TRANSAKSI
+        await txn.insert('transaksi', {
+          'nasabah_id': nasabahId,
+          'nama_nasabah': data['nama_nasabah'],
+          'jenis_sampah': data['jenis_sampah'],
+          'berat': data['berat'],
+          'harga': data['harga'],
+          'total': total,
+          'tanggal': data['tanggal'],
+        });
+
+        // MENAMBAHKAN SALDO
+        await txn.rawUpdate(
+          'UPDATE nasabah SET saldo = saldo + ? WHERE id = ?',
+          [total, nasabahId],
+        );
+
+        // MENGUBAH STATUS
+        await txn.update(
+          'pengajuan',
+          {'status': 'Diterima'},
+          where: 'id = ?',
+          whereArgs: [pengajuanId],
+        );
+      } else {
+        // MENOLAK PENGAJUAN
+        await txn.update(
+          'pengajuan',
+          {'status': 'Ditolak'},
+          where: 'id = ?',
+          whereArgs: [pengajuanId],
+        );
+      }
+    });
+  }
+
   // =====================================
   // MENUTUP DATABASE
   // =====================================

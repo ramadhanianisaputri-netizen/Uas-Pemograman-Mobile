@@ -15,6 +15,9 @@ import 'package:sqflite_common_ffi_web/sqflite_ffi_web.dart';
 
 const String bloggerUrl = 'https://www.sampahcuan.my.id/';
 
+const Color hijau = Color(0xFF16834A);
+const Color latar = Color(0xFFF4F8F4);
+
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
@@ -65,21 +68,14 @@ class SampahCuanApp extends StatelessWidget {
       theme: ThemeData(
         useMaterial3: true,
         colorScheme: ColorScheme.fromSeed(
-          seedColor: const Color(0xFF16834A),
+          seedColor: hijau,
         ),
-        scaffoldBackgroundColor: const Color(0xFFF4F8F4),
+        scaffoldBackgroundColor: latar,
       ),
       home: const LoginScreen(),
     );
   }
 }
-
-// ======================================
-// WARNA APLIKASI
-// ======================================
-
-const Color hijau = Color(0xFF16834A);
-const Color latar = Color(0xFFF4F8F4);
 
 // ======================================
 // HALAMAN LOGIN
@@ -137,7 +133,9 @@ class _LoginScreenState extends State<LoginScreen> {
     } else {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(auth.errorMessage ?? 'Login gagal.'),
+          content: Text(
+            auth.errorMessage ?? 'Login gagal.',
+          ),
         ),
       );
     }
@@ -170,7 +168,9 @@ class _LoginScreenState extends State<LoginScreen> {
                     color: hijau,
                   ),
                 ),
-                const Text('Sampah Terpilah, Nilai Bertambah!'),
+                const Text(
+                  'Sampah Terpilah, Nilai Bertambah!',
+                ),
                 const SizedBox(height: 35),
                 const Text(
                   'Login Akun',
@@ -205,7 +205,8 @@ class _LoginScreenState extends State<LoginScreen> {
                       ),
                       onPressed: () {
                         setState(() {
-                          sembunyikanPassword = !sembunyikanPassword;
+                          sembunyikanPassword =
+                              !sembunyikanPassword;
                         });
                       },
                     ),
@@ -232,8 +233,6 @@ class _LoginScreenState extends State<LoginScreen> {
                 const SizedBox(height: 15),
                 TextButton(
                   onPressed: () {
-                    context.read<AuthProvider>().logout();
-
                     Navigator.push(
                       context,
                       MaterialPageRoute(
@@ -254,7 +253,6 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 }
 
-
 // ======================================
 // HALAMAN UTAMA
 // ======================================
@@ -262,7 +260,10 @@ class _LoginScreenState extends State<LoginScreen> {
 class MainScreen extends StatefulWidget {
   final String role;
 
-  const MainScreen({super.key, required this.role});
+  const MainScreen({
+    super.key,
+    required this.role,
+  });
 
   @override
   State<MainScreen> createState() => _MainScreenState();
@@ -336,7 +337,9 @@ class _MainScreenState extends State<MainScreen> {
       appBar: AppBar(
         title: const Text(
           'SampahCuan',
-          style: TextStyle(fontWeight: FontWeight.bold),
+          style: TextStyle(
+            fontWeight: FontWeight.bold,
+          ),
         ),
         backgroundColor: Colors.white,
         actions: [
@@ -344,6 +347,8 @@ class _MainScreenState extends State<MainScreen> {
             tooltip: 'Keluar',
             icon: const Icon(Icons.logout),
             onPressed: () {
+              context.read<AuthProvider>().logout();
+
               Navigator.pushAndRemoveUntil(
                 context,
                 MaterialPageRoute(
@@ -380,7 +385,8 @@ class CustomerDashboard extends StatefulWidget {
   const CustomerDashboard({super.key});
 
   @override
-  State<CustomerDashboard> createState() => _CustomerDashboardState();
+  State<CustomerDashboard> createState() =>
+      _CustomerDashboardState();
 }
 
 class _CustomerDashboardState extends State<CustomerDashboard> {
@@ -401,18 +407,22 @@ class _CustomerDashboardState extends State<CustomerDashboard> {
       final user = context.read<AuthProvider>().currentUser;
 
       if (user == null) {
+        if (!mounted) return;
         setState(() => loading = false);
         return;
       }
 
-      final nasabah = await DBHelper.getNasabahByUserId(user['id']);
+      final nasabah = await DBHelper.getNasabahByUserId(
+        user['id'],
+      );
 
       if (nasabah != null) {
         final berat = await DBHelper.getTotalBeratNasabah(
           nasabah['id'],
         );
 
-        final jumlah = await DBHelper.getJumlahTransaksiNasabah(
+        final jumlah =
+            await DBHelper.getJumlahTransaksiNasabah(
           nasabah['id'],
         );
 
@@ -427,6 +437,7 @@ class _CustomerDashboardState extends State<CustomerDashboard> {
         });
       } else {
         if (!mounted) return;
+
         setState(() {
           nama = user['nama']?.toString() ?? 'Nasabah';
           loading = false;
@@ -488,10 +499,10 @@ class _CustomerDashboardState extends State<CustomerDashboard> {
               fontWeight: FontWeight.bold,
             ),
           ),
-          const Text('Selamat datang di SampahCuan.'),
-
+          const Text(
+            'Selamat datang di SampahCuan.',
+          ),
           const SizedBox(height: 20),
-
           Container(
             padding: const EdgeInsets.all(22),
             decoration: BoxDecoration(
@@ -521,9 +532,7 @@ class _CustomerDashboardState extends State<CustomerDashboard> {
               ],
             ),
           ),
-
           const SizedBox(height: 20),
-
           Row(
             children: [
               Expanded(
@@ -543,9 +552,7 @@ class _CustomerDashboardState extends State<CustomerDashboard> {
               ),
             ],
           ),
-
           const SizedBox(height: 25),
-
           const Text(
             'Informasi Lingkungan',
             style: TextStyle(
@@ -553,7 +560,6 @@ class _CustomerDashboardState extends State<CustomerDashboard> {
               fontWeight: FontWeight.bold,
             ),
           ),
-
           const Card(
             child: ListTile(
               leading: Icon(
@@ -582,7 +588,8 @@ class AdminDashboard extends StatefulWidget {
   const AdminDashboard({super.key});
 
   @override
-  State<AdminDashboard> createState() => _AdminDashboardState();
+  State<AdminDashboard> createState() =>
+      _AdminDashboardState();
 }
 
 class _AdminDashboardState extends State<AdminDashboard> {
@@ -601,7 +608,6 @@ class _AdminDashboardState extends State<AdminDashboard> {
     muatDashboard();
   }
 
-  // MEMUAT DATA DASHBOARD
   Future<void> muatDashboard() async {
     try {
       final nasabah = await DBHelper.getNasabah();
@@ -622,9 +628,7 @@ class _AdminDashboardState extends State<AdminDashboard> {
         totalTransaksi = transaksi.length;
         totalBerat = berat;
         totalPendapatan = pendapatan;
-
         transaksiTerbaru = transaksi.take(5).toList();
-
         loading = false;
       });
     } catch (e) {
@@ -642,7 +646,6 @@ class _AdminDashboardState extends State<AdminDashboard> {
     }
   }
 
-  // FORMAT RUPIAH
   String rupiah(num angka) {
     final nilai = angka.round().toString();
     final hasil = StringBuffer();
@@ -651,19 +654,16 @@ class _AdminDashboardState extends State<AdminDashboard> {
       if (i > 0 && (nilai.length - i) % 3 == 0) {
         hasil.write('.');
       }
-
       hasil.write(nilai[i]);
     }
 
     return 'Rp${hasil.toString()}';
   }
 
-  // FORMAT BERAT
   String beratFormat(double angka) {
     if (angka % 1 == 0) {
       return angka.toInt().toString();
     }
-
     return angka.toStringAsFixed(2);
   }
 
@@ -680,8 +680,6 @@ class _AdminDashboardState extends State<AdminDashboard> {
       child: ListView(
         padding: const EdgeInsets.all(18),
         children: [
-
-          // JUDUL DASHBOARD
           const Text(
             'Dashboard Admin',
             style: TextStyle(
@@ -689,51 +687,36 @@ class _AdminDashboardState extends State<AdminDashboard> {
               fontWeight: FontWeight.bold,
             ),
           ),
-
           const Text(
             'Ringkasan pengelolaan bank sampah.',
-            style: TextStyle(
-              color: Colors.grey,
-            ),
+            style: TextStyle(color: Colors.grey),
           ),
-
           const SizedBox(height: 20),
-
-          // KARTU TOTAL NASABAH
           _kartuDashboard(
             'Total Nasabah',
             totalNasabah.toString(),
             Icons.people,
-            const Color(0xFF16834A),
+            hijau,
           ),
-
-          // KARTU TOTAL BERAT
           _kartuDashboard(
             'Total Setoran Sampah',
             '${beratFormat(totalBerat)} Kg',
             Icons.recycling,
             Colors.orange,
           ),
-
-          // KARTU TOTAL TRANSAKSI
           _kartuDashboard(
             'Total Transaksi',
             totalTransaksi.toString(),
             Icons.receipt_long,
             Colors.blue,
           ),
-
-          // KARTU TOTAL PENDAPATAN
           _kartuDashboard(
             'Total Nilai Setoran',
             rupiah(totalPendapatan),
             Icons.payments,
             Colors.purple,
           ),
-
           const SizedBox(height: 20),
-
-          // JUDUL RIWAYAT
           const Text(
             'Transaksi Terbaru',
             style: TextStyle(
@@ -741,10 +724,7 @@ class _AdminDashboardState extends State<AdminDashboard> {
               fontWeight: FontWeight.bold,
             ),
           ),
-
           const SizedBox(height: 10),
-
-          // DAFTAR TRANSAKSI TERBARU
           if (transaksiTerbaru.isEmpty)
             const Card(
               child: Padding(
@@ -764,38 +744,32 @@ class _AdminDashboardState extends State<AdminDashboard> {
                     backgroundColor: Color(0xFFDDF3E4),
                     child: Icon(
                       Icons.recycling,
-                      color: Color(0xFF16834A),
+                      color: hijau,
                     ),
                   ),
-
                   title: Text(
                     item['nama_nasabah'].toString(),
                     style: const TextStyle(
                       fontWeight: FontWeight.bold,
                     ),
                   ),
-
                   subtitle: Text(
                     '${item['jenis_sampah']} - '
                     '${beratFormat(
                       (item['berat'] as num).toDouble(),
                     )} Kg',
                   ),
-
                   trailing: Text(
                     rupiah(item['total'] as num),
                     style: const TextStyle(
-                      color: Color(0xFF16834A),
+                      color: hijau,
                       fontWeight: FontWeight.bold,
                     ),
                   ),
                 ),
               );
             }),
-
           const SizedBox(height: 15),
-
-          // INFORMASI
           Card(
             color: const Color(0xFFE3F3E8),
             child: const Padding(
@@ -804,7 +778,7 @@ class _AdminDashboardState extends State<AdminDashboard> {
                 children: [
                   Icon(
                     Icons.eco,
-                    color: Color(0xFF16834A),
+                    color: hijau,
                     size: 35,
                   ),
                   SizedBox(width: 12),
@@ -813,7 +787,7 @@ class _AdminDashboardState extends State<AdminDashboard> {
                       'Sampah Terpilah, Nilai Bertambah!',
                       style: TextStyle(
                         fontWeight: FontWeight.bold,
-                        color: Color(0xFF16834A),
+                        color: hijau,
                       ),
                     ),
                   ),
@@ -826,7 +800,6 @@ class _AdminDashboardState extends State<AdminDashboard> {
     );
   }
 
-  // KOMPONEN KARTU DASHBOARD
   Widget _kartuDashboard(
     String judul,
     String nilai,
@@ -840,15 +813,12 @@ class _AdminDashboardState extends State<AdminDashboard> {
         child: Row(
           children: [
             CircleAvatar(
-              backgroundColor: warna.withValues(alpha: 0.12),
-              child: Icon(
+                backgroundColor: warna.withValues(alpha: 0.12),               child: Icon(
                 ikon,
                 color: warna,
               ),
             ),
-
             const SizedBox(width: 15),
-
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -859,9 +829,7 @@ class _AdminDashboardState extends State<AdminDashboard> {
                       color: Colors.grey,
                     ),
                   ),
-
                   const SizedBox(height: 5),
-
                   Text(
                     nilai,
                     style: const TextStyle(
@@ -903,7 +871,11 @@ class SummaryCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Icon(icon, color: hijau, size: 28),
+            Icon(
+              icon,
+              color: hijau,
+              size: 28,
+            ),
             const SizedBox(height: 12),
             Text(title),
             const SizedBox(height: 5),
@@ -925,15 +897,267 @@ class SummaryCard extends StatelessWidget {
 // HALAMAN PROFIL
 // ======================================
 
-class ProfilePage extends StatelessWidget {
+class ProfilePage extends StatefulWidget {
   const ProfilePage({super.key});
 
   @override
+  State<ProfilePage> createState() => _ProfilePageState();
+}
+
+class _ProfilePageState extends State<ProfilePage> {
+  final namaController = TextEditingController();
+  final alamatController = TextEditingController();
+  final hpController = TextEditingController();
+
+  String email = '';
+  int? nasabahId;
+  bool loading = true;
+  bool menyimpan = false;
+
+  @override
+  void initState() {
+    super.initState();
+    muatProfil();
+  }
+
+  @override
+  void dispose() {
+    namaController.dispose();
+    alamatController.dispose();
+    hpController.dispose();
+    super.dispose();
+  }
+
+  Future<void> muatProfil() async {
+    try {
+      final user = context.read<AuthProvider>().currentUser;
+
+      if (user == null) {
+        throw Exception('Pengguna belum login.');
+      }
+
+      email = user['email']?.toString() ?? '';
+
+      final nasabah = await DBHelper.getNasabahByUserId(
+        user['id'] as int,
+      );
+
+      if (!mounted) return;
+
+      if (nasabah != null) {
+        nasabahId = nasabah['id'] as int;
+        namaController.text =
+            nasabah['nama']?.toString() ?? '';
+        alamatController.text =
+            nasabah['alamat']?.toString() ?? '';
+        hpController.text =
+            nasabah['no_hp']?.toString() ?? '';
+      }
+
+      setState(() {
+        loading = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+
+      setState(() {
+        loading = false;
+      });
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Gagal memuat profil: $e'),
+        ),
+      );
+    }
+  }
+
+  Future<void> simpanProfil() async {
+    if (namaController.text.trim().isEmpty ||
+        alamatController.text.trim().isEmpty ||
+        hpController.text.trim().isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Semua data harus diisi.'),
+        ),
+      );
+      return;
+    }
+
+    if (nasabahId == null) return;
+
+    setState(() {
+      menyimpan = true;
+    });
+
+    try {
+      await DBHelper.updateProfilNasabah(
+        nasabahId: nasabahId!,
+        nama: namaController.text.trim(),
+        alamat: alamatController.text.trim(),
+        noHp: hpController.text.trim(),
+      );
+
+      if (!mounted) return;
+
+      context.read<AuthProvider>().updateNama(
+        namaController.text.trim(),
+      );
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Profil berhasil diperbarui!'),
+          backgroundColor: hijau,
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Gagal menyimpan profil: $e'),
+        ),
+      );
+    } finally {
+      if (mounted) {
+        setState(() {
+          menyimpan = false;
+        });
+      }
+    }
+  }
+
+  Widget fieldProfil(
+    String label,
+    TextEditingController controller,
+    IconData icon,
+  ) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 16),
+      child: TextField(
+        controller: controller,
+        decoration: InputDecoration(
+          labelText: label,
+          prefixIcon: Icon(
+            icon,
+            color: hijau,
+          ),
+          border: const OutlineInputBorder(),
+        ),
+      ),
+    );
+  }
+
+  @override
   Widget build(BuildContext context) {
-    return const EmptyPage(
-      title: 'Profil',
-      description: 'Informasi pengguna SampahCuan.',
-      icon: Icons.person,
+    if (loading) {
+      return const Center(
+        child: CircularProgressIndicator(),
+      );
+    }
+
+    return ListView(
+      padding: const EdgeInsets.all(20),
+      children: [
+        const Center(
+          child: CircleAvatar(
+            radius: 48,
+            backgroundColor: Color(0xFFDDF3E4),
+            child: Icon(
+              Icons.person,
+              size: 55,
+              color: hijau,
+            ),
+          ),
+        ),
+        const SizedBox(height: 12),
+        const Center(
+          child: Text(
+            'Profil Saya',
+            style: TextStyle(
+              fontSize: 23,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+        ),
+        const SizedBox(height: 25),
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(18),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'Informasi Akun',
+                  style: TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                const SizedBox(height: 20),
+                fieldProfil(
+                  'Nama Lengkap',
+                  namaController,
+                  Icons.person_outline,
+                ),
+                TextField(
+                  readOnly: true,
+                  decoration: InputDecoration(
+                    labelText: 'Email',
+                    hintText: email,
+                    prefixIcon: const Icon(
+                      Icons.email,
+                      color: hijau,
+                    ),
+                    border: const OutlineInputBorder(),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                fieldProfil(
+                  'Alamat',
+                  alamatController,
+                  Icons.location_on_outlined,
+                ),
+                fieldProfil(
+                  'Nomor HP',
+                  hpController,
+                  Icons.phone_outlined,
+                ),
+                const SizedBox(height: 10),
+                SizedBox(
+                  width: double.infinity,
+                  child: ElevatedButton.icon(
+                    onPressed:
+                        menyimpan || nasabahId == null
+                            ? null
+                            : simpanProfil,
+                    icon: menyimpan
+                        ? const SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: Colors.white,
+                            ),
+                          )
+                        : const Icon(Icons.save),
+                    label: Text(
+                      menyimpan
+                          ? 'Menyimpan...'
+                          : 'Simpan Perubahan',
+                    ),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: hijau,
+                      foregroundColor: Colors.white,
+                      padding: const EdgeInsets.all(15),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ],
     );
   }
 }
@@ -948,15 +1172,29 @@ class EducationPage extends StatelessWidget {
   Future<void> bukaBlogger(BuildContext context) async {
     final uri = Uri.parse(bloggerUrl);
 
-    final berhasil = await launchUrl(
-      uri,
-      mode: LaunchMode.externalApplication,
-    );
+    try {
+      final berhasil = await launchUrl(
+        uri,
+        mode: LaunchMode.externalApplication,
+      );
 
-    if (!berhasil && context.mounted) {
+      if (!berhasil && context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Tidak dapat membuka halaman Blogger.',
+            ),
+          ),
+        );
+      }
+    } catch (e) {
+      if (!context.mounted) return;
+
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Tidak dapat membuka halaman Blogger.'),
+          content: Text(
+            'Terjadi kesalahan saat membuka Blogger.',
+          ),
         ),
       );
     }

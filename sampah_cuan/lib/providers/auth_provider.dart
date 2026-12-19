@@ -10,6 +10,7 @@ class AuthProvider extends ChangeNotifier {
   bool get isAdmin => currentUser?['role'] == 'admin';
   bool get isNasabah => currentUser?['role'] == 'nasabah';
 
+  // LOGIN
   Future<bool> login({
     required String email,
     required String password,
@@ -40,6 +41,7 @@ class AuthProvider extends ChangeNotifier {
     }
   }
 
+  // REGISTER
   Future<bool> register({
     required String nama,
     required String email,
@@ -70,6 +72,15 @@ class AuthProvider extends ChangeNotifier {
     }
   }
 
+  // UPDATE NAMA PENGGUNA
+  void updateNama(String nama) {
+    if (currentUser != null) {
+      currentUser!['nama'] = nama;
+      notifyListeners();
+    }
+  }
+
+  // LOGOUT
   void logout() {
     currentUser = null;
     errorMessage = null;
