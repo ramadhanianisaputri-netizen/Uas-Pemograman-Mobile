@@ -1,3 +1,5 @@
+import 'screens/transaction_page.dart';
+import 'screens/waste_page.dart';
 import 'screens/customer_page.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
@@ -464,40 +466,6 @@ class SummaryCard extends StatelessWidget {
           ],
         ),
       ),
-    );
-  }
-}
-
-// ======================================
-// HALAMAN JENIS SAMPAH
-// ======================================
-
-class WastePage extends StatelessWidget {
-  const WastePage({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    return const EmptyPage(
-      title: 'Jenis Sampah',
-      description: 'Plastik, kertas, kardus, dan logam.',
-      icon: Icons.recycling,
-    );
-  }
-}
-
-// ======================================
-// HALAMAN TRANSAKSI
-// ======================================
-
-class TransactionPage extends StatelessWidget {
-  const TransactionPage({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    return const EmptyPage(
-      title: 'Riwayat Transaksi',
-      description: 'Catatan setoran akan ditampilkan di sini.',
-      icon: Icons.receipt_long,
     );
   }
 }
