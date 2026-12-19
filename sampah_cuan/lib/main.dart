@@ -1,3 +1,4 @@
+import 'screens/customer_history_page.dart';
 import 'providers/auth_provider.dart';
 import 'screens/register_screen.dart';
 import 'database/db_helper.dart';
@@ -232,7 +233,7 @@ class _LoginScreenState extends State<LoginScreen> {
                 TextButton(
                   onPressed: () {
                     context.read<AuthProvider>().logout();
-                    
+
                     Navigator.push(
                       context,
                       MaterialPageRoute(
@@ -284,7 +285,7 @@ class _MainScreenState extends State<MainScreen> {
           ]
         : [
             const CustomerDashboard(),
-            const TransactionPage(),
+            const CustomerHistoryPage(),
             const EducationPage(),
             const ProfilePage(),
           ];
