@@ -3,6 +3,8 @@ import 'package:provider/provider.dart';
 
 import '../database/db_helper.dart';
 import '../providers/auth_provider.dart';
+import '../services/constants.dart';
+import '../services/format.dart';
 
 class CustomerHistoryPage extends StatefulWidget {
   const CustomerHistoryPage({super.key});
@@ -64,43 +66,8 @@ class _CustomerHistoryPageState extends State<CustomerHistoryPage> {
     }
   }
 
-  String rupiah(num angka) {
-    final nilai = angka.round().toString();
-    final hasil = StringBuffer();
+String formatTanggal(dynamic tanggal) => tanggal?.toString() ?? '-';
 
-    for (int i = 0; i < nilai.length; i++) {
-      if (i > 0 && (nilai.length - i) % 3 == 0) {
-        hasil.write('.');
-      }
-      hasil.write(nilai[i]);
-    }
-
-    return 'Rp${hasil.toString()}';
-  }
-
-  String formatTanggal(dynamic tanggal) {
-    if (tanggal == null) return '-';
-
-    try {
-      final date = DateTime.parse(tanggal.toString());
-
-      return '${date.day.toString().padLeft(2, '0')}/'
-          '${date.month.toString().padLeft(2, '0')}/'
-          '${date.year}';
-    } catch (_) {
-      return tanggal.toString();
-    }
-  }
-
-  String formatBerat(dynamic berat) {
-    final angka = (berat as num?)?.toDouble() ?? 0;
-
-    if (angka % 1 == 0) {
-      return angka.toInt().toString();
-    }
-
-    return angka.toStringAsFixed(2);
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -226,8 +193,7 @@ class _CustomerHistoryPageState extends State<CustomerHistoryPage> {
                         ],
                       ),
                       const Divider(height: 25),
-                      _info('Berat', '${formatBerat(item['berat'])} kg'),
-                      _info('Harga per kg', rupiah(
+                        _info('Berat', '${formatBerat((item['berat'] as num?) ?? 0)} kg'),                          _info('Harga per kg', rupiah(
                         (item['harga'] as num?) ?? 0,
                       )),
                       _info('Tanggal', formatTanggal(item['tanggal'])),

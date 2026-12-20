@@ -17,9 +17,7 @@ class NasabahProvider extends ChangeNotifier {
     try {
       final data = await DBHelper.getNasabah();
 
-      daftarNasabah = data
-          .map((item) => NasabahModel.fromMap(item))
-          .toList();
+      daftarNasabah = data.map((item) => NasabahModel.fromMap(item)).toList();
     } catch (e) {
       errorMessage = 'Gagal mengambil data nasabah: $e';
     }
@@ -67,7 +65,10 @@ class NasabahProvider extends ChangeNotifier {
       await loadNasabah();
       return true;
     } catch (e) {
-      errorMessage = e.toString();
+      errorMessage =
+          e.toString().contains('FOREIGN KEY')
+              ? 'Nasabah tidak bisa dihapus karena sudah memiliki transaksi.'
+              : 'Gagal menghapus nasabah: $e';
       notifyListeners();
       return false;
     }

@@ -1,5 +1,12 @@
 import 'package:flutter/material.dart';
-import '../database/db_helper.dart';
+import 'package:provider/provider.dart';
+
+import '../models/nasabah_model.dart';
+import '../providers/nasabah_provider.dart';
+import '../services/constants.dart';
+import '../widgets/empty_state.dart';
+import '../widgets/error_state.dart';
+import 'customer_detail_page.dart';
 
 class CustomerPage extends StatefulWidget {
   const CustomerPage({super.key});
@@ -9,32 +16,14 @@ class CustomerPage extends StatefulWidget {
 }
 
 class _CustomerPageState extends State<CustomerPage> {
-  List<Map<String, dynamic>> nasabah = [];
-  bool loading = true;
   String pencarian = '';
 
   @override
   void initState() {
     super.initState();
-    muatData();
-  }
-
-  // MENAMPILKAN DATA NASABAH
-  Future<void> muatData() async {
-    try {
-      final data = await DBHelper.getNasabah();
-
-      if (!mounted) return;
-
-      setState(() {
-        nasabah = data;
-        loading = false;
-      });
-    } catch (e) {
-      if (!mounted) return;
-      setState(() => loading = false);
-      tampilPesan('Gagal memuat data: $e');
-    }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      context.read<NasabahProvider>().loadNasabah();
+    });
   }
 
   void tampilPesan(String pesan) {
@@ -43,28 +32,18 @@ class _CustomerPageState extends State<CustomerPage> {
     );
   }
 
-  // FORM TAMBAH DAN EDIT NASABAH
-  void formNasabah({Map<String, dynamic>? data}) {
-    final nama = TextEditingController(
-      text: data?['nama']?.toString() ?? '',
-    );
-
-    final alamat = TextEditingController(
-      text: data?['alamat']?.toString() ?? '',
-    );
-
-    final hp = TextEditingController(
-      text: data?['no_hp']?.toString() ?? '',
-    );
-
+  // FORM TAMBAH DAN EDIT
+  void formNasabah({NasabahModel? data}) {
+    final nama = TextEditingController(text: data?.nama ?? '');
+    final alamat = TextEditingController(text: data?.alamat ?? '');
+    final hp = TextEditingController(text: data?.noHp ?? '');
     final formKey = GlobalKey<FormState>();
-    final edit = data != null;
 
     showDialog(
       context: context,
       builder: (dialogContext) {
         return AlertDialog(
-          title: Text(edit ? 'Edit Nasabah' : 'Tambah Nasabah'),
+          title: Text(data != null ? 'Edit Nasabah' : 'Tambah Nasabah'),
           content: Form(
             key: formKey,
             child: SingleChildScrollView(
@@ -77,10 +56,9 @@ class _CustomerPageState extends State<CustomerPage> {
                       labelText: 'Nama Lengkap',
                       border: OutlineInputBorder(),
                     ),
-                    validator: (v) =>
-                        v == null || v.trim().isEmpty
-                            ? 'Nama wajib diisi'
-                            : null,
+                    validator: (v) => v == null || v.trim().isEmpty
+                        ? 'Nama wajib diisi'
+                        : null,
                   ),
                   const SizedBox(height: 12),
                   TextFormField(
@@ -89,10 +67,9 @@ class _CustomerPageState extends State<CustomerPage> {
                       labelText: 'Alamat',
                       border: OutlineInputBorder(),
                     ),
-                    validator: (v) =>
-                        v == null || v.trim().isEmpty
-                            ? 'Alamat wajib diisi'
-                            : null,
+                    validator: (v) => v == null || v.trim().isEmpty
+                        ? 'Alamat wajib diisi'
+                        : null,
                   ),
                   const SizedBox(height: 12),
                   TextFormField(
@@ -102,10 +79,9 @@ class _CustomerPageState extends State<CustomerPage> {
                       labelText: 'Nomor HP',
                       border: OutlineInputBorder(),
                     ),
-                    validator: (v) =>
-                        v == null || v.trim().isEmpty
-                            ? 'Nomor HP wajib diisi'
-                            : null,
+                    validator: (v) => v == null || v.trim().isEmpty
+                        ? 'Nomor HP wajib diisi'
+                        : null,
                   ),
                 ],
               ),
@@ -113,110 +89,166 @@ class _CustomerPageState extends State<CustomerPage> {
           ),
           actions: [
             TextButton(
-              onPressed: () {
-                Navigator.pop(dialogContext);
-                nama.dispose();
-                alamat.dispose();
-                hp.dispose();
-              },
+              onPressed: () => Navigator.pop(dialogContext),
               child: const Text('Batal'),
             ),
             ElevatedButton(
               onPressed: () async {
                 if (!formKey.currentState!.validate()) return;
 
-                try {
-                  if (edit) {
-                    await DBHelper.editNasabah(
-                      data['id'] as int,
-                      nama.text.trim(),
-                      alamat.text.trim(),
-                      hp.text.trim(),
-                    );
-                  } else {
-                    await DBHelper.tambahNasabah(
-                      nama.text.trim(),
-                      alamat.text.trim(),
-                      hp.text.trim(),
-                    );
-                  }
+                final provider = context.read<NasabahProvider>();
 
-if (!dialogContext.mounted) return;
+                final berhasil = data != null
+                    ? await provider.editNasabah(
+                        id: data.id!,
+                        nama: nama.text.trim(),
+                        alamat: alamat.text.trim(),
+                        noHp: hp.text.trim(),
+                      )
+                    : await provider.tambahNasabah(
+                        nama: nama.text.trim(),
+                        alamat: alamat.text.trim(),
+                        noHp: hp.text.trim(),
+                      );
 
-Navigator.pop(dialogContext);
+                if (!dialogContext.mounted) return;
+                Navigator.pop(dialogContext);
 
-nama.dispose();
-alamat.dispose();
-hp.dispose();
-
-await muatData();
-
-if (!mounted) return;
-
-tampilPesan(
-  edit
-      ? 'Data berhasil diperbarui'
-      : 'Nasabah berhasil ditambahkan',
-);
-                } catch (e) {
-                  tampilPesan('Gagal menyimpan data: $e');
-                }
+                if (!mounted) return;
+                tampilPesan(
+                  berhasil
+                      ? (data != null
+                          ? 'Data berhasil diperbarui'
+                          : 'Nasabah berhasil ditambahkan')
+                      : provider.errorMessage ?? 'Gagal menyimpan data',
+                );
               },
               child: const Text('Simpan'),
             ),
           ],
         );
       },
-    );
+    ).then((_) {
+      nama.dispose();
+      alamat.dispose();
+      hp.dispose();
+    });
   }
 
-  // MENGHAPUS DATA NASABAH
-  Future<void> hapusNasabah(int id, String nama) async {
+  // HAPUS DENGAN KONFIRMASI
+  Future<void> hapusNasabah(NasabahModel item) async {
     final yakin = await showDialog<bool>(
       context: context,
-      builder: (context) => AlertDialog(
+      builder: (dialogContext) => AlertDialog(
         title: const Text('Hapus Nasabah'),
-        content: Text('Yakin ingin menghapus $nama?'),
+        content: Text('Yakin ingin menghapus ${item.nama}?'),
         actions: [
           TextButton(
-            onPressed: () => Navigator.pop(context, false),
+            onPressed: () => Navigator.pop(dialogContext, false),
             child: const Text('Batal'),
           ),
           ElevatedButton(
-            onPressed: () => Navigator.pop(context, true),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: Colors.red,
+              foregroundColor: Colors.white,
+            ),
+            onPressed: () => Navigator.pop(dialogContext, true),
             child: const Text('Hapus'),
           ),
         ],
       ),
     );
 
-    if (yakin != true) return;
+    if (yakin != true || !mounted) return;
 
-    try {
-      await DBHelper.hapusNasabah(id);
-      await muatData();
-      tampilPesan('Nasabah berhasil dihapus');
-    } catch (e) {
-      tampilPesan('Gagal menghapus data: $e');
-    }
+    final provider = context.read<NasabahProvider>();
+    final berhasil = await provider.hapusNasabah(item.id!);
+
+    if (!mounted) return;
+    tampilPesan(
+      berhasil
+          ? 'Nasabah berhasil dihapus'
+          : provider.errorMessage ?? 'Gagal menghapus',
+    );
   }
 
   @override
   Widget build(BuildContext context) {
-    final hasil = nasabah.where((item) {
-      final nama = (item['nama'] ?? '')
-          .toString()
-          .toLowerCase();
+    final provider = context.watch<NasabahProvider>();
 
-      return nama.contains(pencarian.toLowerCase());
+    final hasil = provider.daftarNasabah.where((item) {
+      return item.nama.toLowerCase().contains(pencarian.toLowerCase());
     }).toList();
 
-    return Scaffold(
-      backgroundColor: const Color(0xFFF4F8F4),
+    Widget isi;
 
+    if (provider.isLoading && provider.daftarNasabah.isEmpty) {
+      isi = const Center(child: CircularProgressIndicator());
+    } else if (provider.errorMessage != null &&
+        provider.daftarNasabah.isEmpty) {
+      isi = ErrorState(
+        message: provider.errorMessage!,
+        onRetry: () => provider.loadNasabah(),
+      );
+    } else if (hasil.isEmpty) {
+      isi = const EmptyState(
+        message: 'Belum ada data nasabah',
+        icon: Icons.people_outline,
+      );
+    } else {
+      isi = RefreshIndicator(
+        onRefresh: () => provider.loadNasabah(),
+        child: ListView.builder(
+          padding: const EdgeInsets.fromLTRB(12, 12, 12, 90),
+          itemCount: hasil.length,
+          itemBuilder: (context, index) {
+            final item = hasil[index];
+
+            return Card(
+              color: Colors.white,
+              child: ListTile(
+                leading: const CircleAvatar(
+                  backgroundColor: Color(0xFFDDF3E4),
+                  child: Icon(Icons.person, color: hijau),
+                ),
+                title: Text(
+                  item.nama,
+                  style: const TextStyle(fontWeight: FontWeight.bold),
+                ),
+                subtitle: Text('${item.alamat}\n${item.noHp}'),
+                isThreeLine: true,
+                onTap: () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => CustomerDetailPage(nasabah: item),
+                    ),
+                  );
+                },
+                trailing: PopupMenuButton<String>(
+                  itemBuilder: (context) => const [
+                    PopupMenuItem(value: 'edit', child: Text('Edit')),
+                    PopupMenuItem(value: 'hapus', child: Text('Hapus')),
+                  ],
+                  onSelected: (value) {
+                    if (value == 'edit') {
+                      formNasabah(data: item);
+                    } else {
+                      hapusNasabah(item);
+                    }
+                  },
+                ),
+              ),
+            );
+          },
+        ),
+      );
+    }
+
+    return Scaffold(
+      backgroundColor: latar,
       body: Column(
         children: [
-          // PENCARIAN
           Padding(
             padding: const EdgeInsets.all(16),
             child: TextField(
@@ -230,15 +262,9 @@ tampilPesan(
                   borderSide: BorderSide.none,
                 ),
               ),
-              onChanged: (value) {
-                setState(() {
-                  pencarian = value;
-                });
-              },
+              onChanged: (value) => setState(() => pencarian = value),
             ),
           ),
-
-          // JUMLAH NASABAH
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16),
             child: Row(
@@ -246,102 +272,24 @@ tampilPesan(
               children: [
                 const Text(
                   'Daftar Nasabah',
-                  style: TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.bold,
-                  ),
+                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
                 ),
                 Text(
                   '${hasil.length} Nasabah',
                   style: const TextStyle(
-                    color: Colors.green,
+                    color: hijau,
                     fontWeight: FontWeight.bold,
                   ),
                 ),
               ],
             ),
           ),
-
           const SizedBox(height: 10),
-
-          // DAFTAR NASABAH
-          Expanded(
-            child: loading
-                ? const Center(
-                    child: CircularProgressIndicator(),
-                  )
-                : hasil.isEmpty
-                    ? const Center(
-                        child: Text('Belum ada data nasabah'),
-                      )
-                    : RefreshIndicator(
-                        onRefresh: muatData,
-                        child: ListView.builder(
-                          padding: const EdgeInsets.all(12),
-                          itemCount: hasil.length,
-                          itemBuilder: (context, index) {
-                            final item = hasil[index];
-
-                            return Card(
-                              color: Colors.white,
-                              child: ListTile(
-                                leading: const CircleAvatar(
-                                  backgroundColor:
-                                      Color(0xFFDDF3E4),
-                                  child: Icon(
-                                    Icons.person,
-                                    color: Colors.green,
-                                  ),
-                                ),
-
-                                title: Text(
-                                  item['nama'] ?? '',
-                                  style: const TextStyle(
-                                    fontWeight: FontWeight.bold,
-                                  ),
-                                ),
-
-                                subtitle: Text(
-                                  '${item['alamat'] ?? ''}\n'
-                                  '${item['no_hp'] ?? ''}',
-                                ),
-
-                                isThreeLine: true,
-
-                                trailing: PopupMenuButton(
-                                  itemBuilder: (context) => [
-                                    const PopupMenuItem(
-                                      value: 'edit',
-                                      child: Text('Edit'),
-                                    ),
-                                    const PopupMenuItem(
-                                      value: 'hapus',
-                                      child: Text('Hapus'),
-                                    ),
-                                  ],
-                                  onSelected: (value) {
-                                    if (value == 'edit') {
-                                      formNasabah(data: item);
-                                    } else if (value == 'hapus') {
-                                      hapusNasabah(
-                                        item['id'] as int,
-                                        item['nama'].toString(),
-                                      );
-                                    }
-                                  },
-                                ),
-                              ),
-                            );
-                          },
-                        ),
-                      ),
-          ),
+          Expanded(child: isi),
         ],
       ),
-
-      // TOMBOL TAMBAH
       floatingActionButton: FloatingActionButton.extended(
-        backgroundColor: const Color(0xFF16834A),
+        backgroundColor: hijau,
         foregroundColor: Colors.white,
         onPressed: () => formNasabah(),
         icon: const Icon(Icons.add),
