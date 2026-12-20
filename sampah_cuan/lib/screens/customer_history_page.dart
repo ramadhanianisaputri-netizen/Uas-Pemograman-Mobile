@@ -4,8 +4,6 @@ import 'package:provider/provider.dart';
 import '../database/db_helper.dart';
 import '../providers/auth_provider.dart';
 
-const Color hijau = Color(0xFF16834A);
-
 class CustomerHistoryPage extends StatefulWidget {
   const CustomerHistoryPage({super.key});
 
